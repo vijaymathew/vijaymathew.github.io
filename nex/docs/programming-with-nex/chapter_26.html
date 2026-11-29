@@ -60,7 +60,7 @@ end
 print(t.await)</code></pre>
 <p>The body of the task runs concurrently with the caller. If the body assigns to <code>result</code>, the task has a result type such as <code>Task[Integer]</code>. If the body does not assign to <code>result</code>, the type is just <code>Task</code>.</p>
 <pre><code>let t: Task := spawn do
-  print("background work")
+  console.print_line("background work")
 end
 
 t.await</code></pre>
@@ -98,7 +98,7 @@ print(t.await)       -- 42</code></pre>
 <p>Tasks can also be cancelled. <code>cancel</code> tells the runtime that the task&rsquo;s result is no longer wanted:</p>
 <pre><code>let t: Task := spawn do
   sleep(10000)
-  print("finished")
+  console.print_line("finished")
 end
 
 print(t.cancel)          -- true
@@ -504,7 +504,7 @@ x.bind(5)
 print(z.value)                 -- 15
 print(await_all(readers))      -- [15, 30, 45, 60]
 await_all([adder, doubler])</code></pre>
-<p>The adder and the doubler start in an arbitrary order, and the adder may well run first and wait for <code>y</code>. It does not matter. Every run prints the same values, because each task waits for exactly the values it needs. Oz calls this <em>declarative concurrency</em>: the result is fixed by what the program says, not by how its tasks happen to be scheduled. The shape is the same as a spreadsheet&rsquo;s, in which each cell is computed from others as soon as they have values; <a href="chapter_27.html" title="Chapter 27: A Spreadsheet: Formulas">Chapters 27 to 29</a> build one, without tasks.</p>
+<p>The adder and the doubler start in an arbitrary order, and the adder may well run first and wait for <code>y</code>. It does not matter. Every run prints the same values, because each task waits for exactly the values it needs. Oz calls this <em>declarative concurrency</em>: the result is fixed by what the program says, not by how its tasks happen to be scheduled. The idea is the same as a spreadsheet&rsquo;s, in which each cell is computed from others as soon as they have values; <a href="chapter_27.html" title="Chapter 27: A Spreadsheet: Formulas">Chapters 27 to 29</a> build one, without tasks.</p>
 <p>A dataflow variable is bound once, and a second binding is a mistake:</p>
 <pre><code>do
   x.bind(6)
@@ -515,9 +515,9 @@ print(x.value)                 -- 5</code></pre>
 <p>It is tempting to say this with a precondition, as the earlier chapters would have: <code>bind(v) require not_bound: not is_bound</code>. With tasks, that is not enough. Two tasks can both check <code>is_bound</code>, both find it <code>false</code>, and both go on to bind. A precondition about an object that several tasks share can stop being true between the moment it is checked and the moment the routine acts on it. The advice to callers in <a href="chapter_20.html" title="Chapter 20: Contracts as Design">Chapter 20</a>, ask <code>is_free</code> before booking, assumed that nothing else could book in between, and with shared objects that assumption fails. (Eiffel&rsquo;s SCOOP model of concurrency answers this by turning such a precondition into a <em>wait</em>: the call waits until the condition holds.) <code>bind</code> instead makes the check and the change a single step, with <code>compare_and_set</code>, so exactly one binding wins, and any other is refused.</p>
 </section>
 <section class="level2" data-number="26.16" id="a-worked-example-a-worker-pool">
-<h2 class="anchored" data-anchor-id="a-worked-example-a-worker-pool" data-number="26.16"> A Worked Example: A Worker Pool</h2>
-<p>A common shape for a concurrent program is a <em>worker pool</em>: a queue of jobs, a few tasks that take jobs from the queue and do them, and a second queue on which the results come back. Here the jobs are documents, each worker counts the words in a document with the <code>word_frequencies</code> function of <a href="chapter_10.html" title="Chapter 10: Maps">Chapter 10</a>, and the main program adds the counts together.</p>
-<p>Two helpers come first: one that adds one set of counts to another, and one that starts a worker:</p>
+<h2 class="anchored" data-anchor-id="a-worked-example-a-worker-pool" data-number="26.16"> Worker Pools</h2>
+<p>A common pattern found in concurrent programs is that of a <em>worker pool</em>: a queue of jobs, a few tasks that take jobs from the queue and do them, and a second queue on which the results come back. In the example that we have here, the jobs are documents, each worker counts the words in a document with the <code>word_frequencies</code> function of <a href="chapter_10.html" title="Chapter 10: Maps">Chapter 10</a>, and the main program adds the counts together.</p>
+<p>We need two helpers: one that adds one set of counts to another, and one that starts a worker:</p>
 <pre><code>-- Add the counts in `part` to `total`.
 function merge(total, part: Map[String, Integer])
 do
@@ -598,20 +598,8 @@ end</code></pre>
 <p><em>Keep a Mutex's critical section small and plain.</em> A <code>use</code> callback should read and write the wrapped value and nothing else — no <code>spawn</code>, no <code>await</code>, no other blocking call, and no <code>use</code> on another <code>Mutex</code>. That is what keeps it a critical section rather than a new place for a deadlock to hide.</p>
 <p><em>Test concurrency in small pieces.</em> A small producer-consumer example is easier to trust than a large concurrent design written in one pass.</p>
 </section>
-<section class="level2" data-number="26.18" id="target-semantics">
-<h2 class="anchored" data-anchor-id="target-semantics" data-number="26.18"> Runtime Semantics</h2>
-<p>The Nex source syntax describes concurrency at the language level; the runtime implements it on the JVM:</p>
-<ul>
-<li><code>spawn</code> uses an executor-backed task runtime</li>
-<li><code>await</code> can block normally</li>
-<li><code>cancel</code> interrupts the task&rsquo;s thread, which stops a task that is waiting but not one that is computing</li>
-<li>channels use blocking coordination underneath</li>
-<li><code>Atomic_*</code> uses the JVM's own lock-free atomic classes; <code>Mutex</code> is a Nex library built on <code>java.util.concurrent.locks.ReentrantLock</code></li>
-</ul>
-<p>What stays stable is the source-level meaning of the operations. Timing, scheduling, fairness, and timeout precision remain runtime concerns rather than guarantees of the language surface.</p>
-</section>
-<section class="level2" data-number="26.19" id="summary">
-<h2 class="anchored" data-anchor-id="summary" data-number="26.19"> Summary</h2>
+<section class="level2" data-number="26.18" id="summary">
+<h2 class="anchored" data-anchor-id="summary" data-number="26.18"> Summary</h2>
 <ul>
 <li><code>spawn</code> starts explicit concurrent work and returns a <code>Task</code></li>
 <li><code>await</code> is the explicit point where a caller synchronises with a task</li>
@@ -629,8 +617,8 @@ end</code></pre>
 <li>a worker pool takes jobs from one channel and returns results on another; <code>close</code> tells the workers the work has run out</li>
 </ul>
 </section>
-<section class="level2" data-number="26.20" id="exercises">
-<h2 class="anchored" data-anchor-id="exercises" data-number="26.20"> Exercises</h2>
+<section class="level2" data-number="26.19" id="exercises">
+<h2 class="anchored" data-anchor-id="exercises" data-number="26.19"> Exercises</h2>
 <p><strong>1.</strong> Write a task that computes the sum of the integers from <code>1</code> to <code>100</code>, returns the answer through <code>result</code>, and print it using <code>await</code>.</p>
 <p><strong>2.</strong> Create a buffered <code>Channel[String]</code> with capacity <code>3</code>. Send three words into it, print <code>size</code>, then receive and print the words in order.</p>
 <p><strong>3.</strong> Write two tasks that each send a message on a channel. Use <code>select</code> to receive whichever message becomes ready first.</p>
