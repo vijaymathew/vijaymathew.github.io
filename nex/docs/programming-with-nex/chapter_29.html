@@ -30,10 +30,15 @@
   </div>
   <div class="prose">
 <p>The formula language of <a href="chapter_27.html" title="Chapter 27: A Spreadsheet: Formulas">Chapter 27</a> and the sheet of <a href="chapter_28.html" title="Chapter 28: A Spreadsheet: The Sheet">Chapter 28</a> are complete, but nobody can use them yet. This chapter adds the last layer: commands that a user types, a grid that shows the sheet, saving and loading, the main program, and the tests that hold it all together. It ends by looking back at what the project shows.</p>
+<p>The first four sections develop the last module, <code>sheet/commands.nex</code>, which interns <code>sheet/Sheet</code>, and <code>io/Path</code> for reading and writing files. The main program, <code>spreadsheet.nex</code>, is in <a href="#the-main-program">Section 29.5</a>, and the tests, <code>tests.nex</code>, are in <a href="#the-tests">Section 29.7</a>.</p>
 <section class="level2" data-number="29.1" id="commands-as-data">
 <h2 class="anchored" data-anchor-id="commands-as-data" data-number="29.1"> Commands as Data</h2>
 <p>A user types a line. Before the program can do anything with it, it has to know which command the line is, and what the command&rsquo;s parts are. That is the same problem as reading a formula, on a smaller scale, and it has the same solution: turn the text into data first, and act on the data second.</p>
-<pre><code>union Command
+<p><code>sheet/commands.nex</code></p>
+<pre><code>intern sheet/Sheet
+intern io/Path
+
+union Command
   Assign(name: String, text: String)
   Show_All
   Show(name: String)
@@ -77,6 +82,7 @@ end</code></pre>
 <section class="level2" data-number="29.2" id="asking-before-acting">
 <h2 class="anchored" data-anchor-id="asking-before-acting" data-number="29.2"> Asking Before Acting</h2>
 <p>Running a command is a <code>match</code> with one clause per command, each returning what to print, so that the main loop and the tests can share it:</p>
+<p><code>sheet/commands.nex</code>, continued</p>
 <pre><code>-- Carry out `cmd`, returning what to print ("" for nothing).
 function run(sheet: Sheet, cmd: Command): String
 do
@@ -138,6 +144,7 @@ end</code></pre>
 <section class="level2" data-number="29.3" id="showing-the-grid">
 <h2 class="anchored" data-anchor-id="showing-the-grid" data-number="29.3"> Showing the Grid</h2>
 <p>The grid shows every column and row up to the last one in use, with each value right-aligned in a column ten characters wide:</p>
+<p><code>sheet/commands.nex</code>, continued</p>
 <pre><code>function pad_left(text: String, width: Integer): String
 do
   result := text
@@ -185,6 +192,7 @@ end</code></pre>
 <section class="level2" data-number="29.4" id="saving-and-loading">
 <h2 class="anchored" data-anchor-id="saving-and-loading" data-number="29.4"> Saving and Loading</h2>
 <p>A sheet is saved as the commands that would rebuild it, one cell per line, in name order. Loading reads the file back and runs each line as a command:</p>
+<p><code>sheet/commands.nex</code>, continued</p>
 <pre><code>function save(sheet: Sheet, path: String): String
 do
   let lines := sheet.cells.keys.sort.map(fn (name: String): String do
@@ -222,10 +230,12 @@ A5 = A1 / (A2 - 80)
 B1 = sum(a1:a3)</code></pre>
 <p>Saving formulas rather than values is what lets a loaded sheet recalculate. And replaying commands means that loading needs no parser of its own: every line goes through <code>parse_command</code> and <code>assign</code>, with all their checks, exactly as if the user had typed it. A line that someone has edited into nonsense is reported, and the rest of the file still loads.</p>
 <p>Two properties make replay safe. The order of the lines does not matter: a line may refer to a cell that only comes later in the file, and until that cell is loaded it reads as zero, which recalculation corrects when it arrives. And replay can never create a cycle that the saved sheet did not have: the saved formulas had none, and no subset of them can have one either. If a hand-edited file does contain a cycle, the formula that would close it is refused with the usual message, and loading carries on.</p>
+<p>That completes <code>commands.nex</code>, except for <code>help_text</code>, which only returns the list of commands that <code>help</code> prints in the next section.</p>
 </section>
 <section class="level2" data-number="29.5" id="the-main-program">
 <h2 class="anchored" data-anchor-id="the-main-program" data-number="29.5"> The Main Program</h2>
 <p>With everything else in place, the program itself is a short loop:</p>
+<p><code>spreadsheet.nex</code></p>
 <pre><code>-- spreadsheet.nex: a spreadsheet on the command line.
 intern sheet/Commands
 
@@ -326,6 +336,7 @@ Error: Q100 is not a cell name
 <section class="level2" data-number="29.7" id="the-tests">
 <h2 class="anchored" data-anchor-id="the-tests" data-number="29.7"> The Tests</h2>
 <p><code>tests.nex</code> follows the style of <a href="chapter_25.html" title="Chapter 25: Testing Your Programs">Chapter 25</a>: one function per part of the program, each a list of labelled <code>assert</code> statements, so that a failure names the case that broke. The formula tests use the <code>Fixed_Cells</code> fake from <a href="chapter_27.html#testing-without-a-sheet" title="Section 27.8: Testing Without a Sheet">Section 27.8</a>; the sheet tests go through <code>run</code>, the same path a user&rsquo;s commands take:</p>
+<p><code>tests.nex</code>, in part</p>
 <pre><code>function test_sheet()
 do
   let sheet := create Sheet.make

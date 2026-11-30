@@ -61,12 +61,25 @@ Error: A1 = A3 would make A1 depend on itself
 <li><strong>The sheet</strong> (<a href="chapter_28.html" title="Chapter 28: A Spreadsheet: The Sheet">Chapter 28</a>): which cells depend on which, refusing cycles, and recalculating</li>
 <li><strong>The command line</strong> (<a href="chapter_29.html" title="Chapter 29: A Spreadsheet: The Command Line">Chapter 29</a>): commands, the grid display, saving and loading, and the tests</li>
 </ul>
-<p>Each part is a module in the sense of <a href="chapter_23.html" title="Chapter 23: Modules and Files">Chapter 23</a>, a file under <code>lib/sheet/</code> in the project folder. In this chapter we develop two of them, <code>formula.nex</code> and <code>evaluate.nex</code>. The examples below are run in the REPL, started in the project folder so that <code>intern sheet/Formula</code> can find the file.</p>
+<p>The code is divided into four modules in the sense of <a href="chapter_23.html" title="Chapter 23: Modules and Files">Chapter 23</a>, files under <code>lib/sheet/</code> in the project folder, and a main program that uses them. Each module interns the one above it in this table:</p>
+<table>
+<thead><tr><th>File</th><th>Contents</th><th>Developed in</th></tr></thead>
+<tbody>
+<tr><td><code>sheet/formula.nex</code></td><td>cell names, tokens, the parser</td><td>Sections 27.2 to 27.5</td></tr>
+<tr><td><code>sheet/evaluate.nex</code></td><td>values, computing a formula&rsquo;s value</td><td>Sections 27.6 and 27.7</td></tr>
+<tr><td><code>sheet/sheet.nex</code></td><td>cells and the sheet</td><td><a href="chapter_28.html" title="Chapter 28: A Spreadsheet: The Sheet">Chapter 28</a></td></tr>
+<tr><td><code>sheet/commands.nex</code></td><td>commands, the grid, saving and loading</td><td><a href="chapter_29.html" title="Chapter 29: A Spreadsheet: The Command Line">Chapter 29</a></td></tr>
+<tr><td><code>spreadsheet.nex</code></td><td>the main program</td><td><a href="chapter_29.html" title="Chapter 29: A Spreadsheet: The Command Line">Chapter 29</a></td></tr>
+</tbody>
+</table>
+<p>A listing that belongs in a file has the file&rsquo;s name above it, with <code>sheet/formula.nex</code> standing for <code>lib/sheet/formula.nex</code>. A name followed by &ldquo;continued&rdquo; means that the listing goes after what the file already holds.</p>
+<p>Lines starting with <code>nex&gt;</code> are typed into the REPL, started in the project folder so that <code>intern sheet/Formula</code> can find the file. If you are building the files as you read, intern a file again whenever you have added to it: each <code>intern</code> typed into the REPL reads the file afresh.</p>
 </section>
 <section class="level2" data-number="27.2" id="cell-names">
 <h2 class="anchored" data-anchor-id="cell-names" data-number="27.2"> Cell Names</h2>
 <p>A cell is named by its column and its row: <code>B3</code> is the third row of column B. Our sheet has columns <code>A</code> to <code>Z</code> and rows 1 to 99, so a name is one capital letter followed by a number from 1 to 99.</p>
 <p>That rule will be needed everywhere: to check what the user typed, to state preconditions, to read formulas. So it is written once, as a query, and everything else refers to it:</p>
+<p><code>sheet/formula.nex</code></p>
 <pre><code>function column_letters(): String
 do
   result := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -95,8 +108,8 @@ do
   end
 end</code></pre>
 <p>The first guard keeps <code>char_at</code> and <code>substring</code> inside the text: a name has two or three characters. Then the row must be all digits, with no leading zero, which rules out both <code>A0</code> and <code>A05</code>.</p>
-<p>Nex writes a character as <code>#</code> followed by the character, so <code>#A</code> and <code>#Z</code> are the letters. Digits are the exception: <code>#0</code> is the character with code 0, not the digit zero, so <code>is_digit</code> asks a string of digits instead, the same trick <a href="chapter_11.html" title="Chapter 11: Project: An Expense Tracker">Chapter 11</a> used to recognise amounts.</p>
-<p>The other direction, from a name to its column and row and back, is where contracts start to earn their place:</p>
+<p>As we start working on translations, from a name to its column and row and back, design by contract becomes indispensable:</p>
+<p><code>sheet/formula.nex</code>, continued</p>
 <pre><code>function column_of(name: String): Integer
 require
   valid: is_cell_name(name)
@@ -138,18 +151,16 @@ nex&gt; row_of("C7")
 7
 nex&gt; cell_name(2, 7)
 "C7"
-nex&gt; cells_in_range("A1", "B2")
-["A1", "A2", "B1", "B2"]
 nex&gt; cell_name(26, 1)
 Error: Precondition violation: column_in_range</code></pre>
 <p>A range such as <code>A1:B2</code> names every cell in a rectangle. Its corners may come in either order, so the function takes the smaller and larger of each coordinate, and its postcondition says how many cells a rectangle has:</p>
+<p><code>sheet/formula.nex</code>, continued</p>
 <pre><code>-- Every cell in the rectangle with corners `first` and `last`.
 function cells_in_range(first, last: String): Array[String]
 require
   valid_first: is_cell_name(first)
   valid_last: is_cell_name(last)
 do
-  result := []
   let left := column_of(first).min(column_of(last))
   let right := column_of(first).max(column_of(last))
   let top := row_of(first).min(row_of(last))
@@ -165,11 +176,15 @@ ensure
   whole_rectangle: result.length = ((column_of(first) - column_of(last)).abs + 1)
                                    * ((row_of(first) - row_of(last)).abs + 1)
 end</code></pre>
+<pre><code>nex&gt; intern sheet/Formula
+nex&gt; cells_in_range("A1", "B2")
+["A1", "A2", "B1", "B2"]</code></pre>
 </section>
 <section class="level2" data-number="27.3" id="from-text-to-tokens">
 <h2 class="anchored" data-anchor-id="from-text-to-tokens" data-number="27.3"> From Text to Tokens</h2>
-<p>A formula like <code>A1 + 2.5*SUM(B1:B3)</code> is, to the program, a string of characters. Reading it happens in two steps, the same two steps every programming language takes. The first cuts the text into <em>tokens</em>, the words of the formula: a cell name, a number, a symbol, a function name. The second, in the next section, works out how the tokens fit together.</p>
-<p>A token is exactly one of a handful of kinds, each carrying different data, which is what a <code>union</code> is for (<a href="chapter_14.html#unions-concise-sum-types" title="Section 14.9: Sealed Classes and Closed Hierarchies">Section 14.9</a>):</p>
+<p>A formula like <code>A1 + 2.5*SUM(B1:B3)</code> is, to the program, a string of characters. Reading it happens in two steps, the same two steps every programming language takes. The first cuts the text into <em>tokens</em>, the words of the formula: here that will be a cell name, a number, a symbol and a function name. The second step works out how the tokens fit together.</p>
+<p>A token is exactly one of a handful of kinds, each carrying different data, which can be represented by a <code>union</code> (<a href="chapter_14.html#unions-concise-sum-types" title="Section 14.9: Sealed Classes and Closed Hierarchies">Section 14.9</a>):</p>
+<p><code>sheet/formula.nex</code>, continued</p>
 <pre><code>union Token
   Number_Token(value: Real)
   Cell_Token(name: String)
@@ -190,6 +205,7 @@ do
 end</code></pre>
 <p><code>End_Of_Input</code> carries no data. It marks the end of the formula, so that the code reading tokens always has a token to look at, even after the last real one.</p>
 <p>The <code>Lexer</code> reads tokens one at a time. It keeps the text and a position in it, and its invariant says that the position never leaves the text:</p>
+<p><code>sheet/formula.nex</code>, continued</p>
 <pre><code>class Lexer
 create
   make(t: String)
@@ -282,7 +298,8 @@ invariant
 end</code></pre>
 <p>Each <code>read_</code> routine has a precondition saying where it may start, and <code>next_token</code> only calls one after looking at the character there. <code>#space</code> is how Nex writes the space character, since <code>#</code> followed by an actual space could not be seen. A word is read up to the first character that cannot continue it, then upper-cased, and is a cell token when it is a cell name and a name token otherwise: <code>b3</code> becomes the cell <code>B3</code>, and <code>sum</code> becomes the name <code>SUM</code>.</p>
 <p>The postcondition <code>moved_on</code> on <code>next_token</code> deserves a closer look. It says that every call either consumes some of the text or finds that there is none left. That is the promise that makes reading a whole formula terminate: a loop that calls <code>next_token</code> until it sees <code>End_Of_Input</code> cannot go round forever on the same character. Without the postcondition, that argument lives only in the programmer&rsquo;s head; with it, the lexer checks its own progress on every call.</p>
-<pre><code>nex&gt; let lexer := create Lexer.make("A1 + 2.5*sum(")
+<pre><code>nex&gt; intern sheet/Formula
+nex&gt; let lexer := create Lexer.make("A1 + 2.5*sum(")
 nex&gt; describe_token(lexer.next_token)
 "cell A1"
 nex&gt; describe_token(lexer.next_token)
@@ -303,13 +320,14 @@ nex&gt; lexer.pos
 </section>
 <section class="level2" data-number="27.4" id="a-grammar-and-a-parser">
 <h2 class="anchored" data-anchor-id="a-grammar-and-a-parser" data-number="27.4"> A Grammar and a Parser</h2>
-<p>Tokens say what the words are, not what they mean together. In <code>1 + 2 * 3</code>, the multiplication happens first, so the formula means <code>1 + (2 * 3)</code>, not <code>(1 + 2) * 3</code>. The rules for how tokens combine are the formula language&rsquo;s <em>grammar</em>, and they are short enough to write down in full:</p>
+<p>Tokens say what the words are, not what a whole sentence means. In <code>1 + 2 * 3</code>, the multiplication happens first, so the formula means <code>1 + (2 * 3)</code>, not <code>(1 + 2) * 3</code>. The rules for how tokens combine are the formula language&rsquo;s <em>grammar</em>, and they are short enough to write down in full:</p>
 <pre class="text"><code>expression ::= term { ("+" | "-") term }
 term       ::= factor { ("*" | "/") factor }
 factor     ::= number | cell | "-" factor | "(" expression ")"
              | name "(" cell ":" cell ")"</code></pre>
 <p>Read <code>::=</code> as &ldquo;is&rdquo;, <code>|</code> as &ldquo;or&rdquo;, and braces as &ldquo;any number of times&rdquo;. An expression is terms joined by <code>+</code> and <code>-</code>; a term is factors joined by <code>*</code> and <code>/</code>; a factor is a single number, a cell, a negated factor, a whole expression in parentheses, or a function applied to a range. Precedence falls out of the layering: because a term is built from factors before any <code>+</code> is considered, multiplication binds more tightly than addition.</p>
-<p>What the parser produces is a tree, and the tree is another union. Each variant is one kind of formula, and the variants that contain smaller formulas hold them as <code>Expr</code> values in turn:</p>
+<p>The parser produces a tree, which can be represented by another union. Each variant is one kind of formula, and the variants that contain smaller formulas hold them as <code>Expr</code> values in turn:</p>
+<p><code>sheet/formula.nex</code>, continued</p>
 <pre><code>union Expr
   Number(value: Real)
   Ref(name: String)
@@ -324,6 +342,7 @@ do
 end</code></pre>
 <p><code>1 + 2 * 3</code> becomes a <code>Binary</code> whose operator is <code>+</code>, whose left side is <code>Number(1.0)</code>, and whose right side is another <code>Binary</code> for <code>2 * 3</code>. The tree records the grouping that the text only implies.</p>
 <p>The grammar translates into code almost word for word. This style is called <em>recursive descent</em>: one routine for each rule, each calling the routines for the rules it mentions, and <code>factor</code> calling back up to <code>expression</code> for parentheses. The parser keeps the list of tokens and the position of the current one:</p>
+<p><code>sheet/formula.nex</code>, continued</p>
 <pre><code>class Parser
 create
   make(text: String)
@@ -477,7 +496,11 @@ end</code></pre>
 <section class="level2" data-number="27.5" id="errors-at-the-boundary">
 <h2 class="anchored" data-anchor-id="errors-at-the-boundary" data-number="27.5"> Errors at the Boundary</h2>
 <p>A user will type formulas that are not formulas. That is not a bug in the program, so it must not be a contract violation; it is an ordinary outcome that the program must handle. <a href="chapter_21.html" title="Chapter 21: Errors and Exceptions">Chapter 21</a> drew exactly this line, and <a href="chapter_22.html" title="Chapter 22: Writing Robust Code">Chapter 22</a> recommended a <code>Result</code> wherever a caller is expected to deal with failure routinely.</p>
-<p>Inside the parser, though, an exception is the convenient tool. A syntax error can be discovered five calls deep in <code>factor</code>, and <code>raise</code> carries it straight out without every routine in between having to check and pass it along. So the parser raises, and one function at the boundary turns the outcome into a <code>Result</code>:</p>
+<p>Inside the parser, though, an exception is the convenient tool. A syntax error can be discovered five calls deep in <code>factor</code>, and <code>raise</code> carries it straight out without every routine in between having to check and pass it along. So the parser raises, and one function at the boundary turns the outcome into a <code>Result</code>. That type comes from the standard module <code>data/Result</code>, so the file needs an <code>intern</code> line at the top:</p>
+<p><code>sheet/formula.nex</code>, first line</p>
+<pre><code>intern data/Result</code></pre>
+<p>The rest goes at the end:</p>
+<p><code>sheet/formula.nex</code>, continued</p>
 <pre><code>-- What the user typed, and the tree it means.
 class Formula
 create
@@ -489,8 +512,9 @@ create
 feature
   text: String
   expr: Expr
-end</code></pre>
-<pre><code>-- The tree for `text`, or why it is not a formula.
+end
+
+-- The tree for `text`, or why it is not a formula.
 function parse_formula(text: String): Result[Formula, String]
 do
   let parser := create Parser.make(text)
@@ -498,8 +522,8 @@ do
 rescue
   result := create Err[Formula, String].make(exception.to_string)
 end</code></pre>
-<p>A <code>Formula</code> keeps the text the user typed together with the tree it means: the tree is what the program computes with, and the text is what it shows back and saves. <code>parse_formula</code> uses the standard <code>Result</code> type from <code>data/Result</code> (<a href="chapter_22.html" title="Chapter 22: Writing Robust Code">Chapter 22</a>). Callers outside this module never see an exception from parsing; they see an <code>Ok</code> holding a formula or an <code>Err</code> holding a message:</p>
-<pre><code>nex&gt; intern sheet/Evaluate
+<p>A <code>Formula</code> keeps the text the user typed together with the tree it means: the tree is what the program computes with, and the text is what it shows back and saves. <code>parse_formula</code> returns the standard <code>Result</code> of <a href="chapter_22.html" title="Chapter 22: Writing Robust Code">Chapter 22</a>. Callers outside this module never see an exception from parsing; they see an <code>Ok</code> holding a formula or an <code>Err</code> holding a message:</p>
+<pre><code>nex&gt; intern sheet/Formula
 nex&gt; function try_formula(text: String): String
      do
        match parse_formula(text) of
@@ -519,12 +543,17 @@ nex&gt; try_formula("COUNT(A1:A3)")
 "error: unknown function COUNT"
 nex&gt; try_formula("A1 $ 2")
 "error: unexpected '$'"</code></pre>
+<p>That completes <code>formula.nex</code>. It turns text into a tree, or into a message saying why it cannot, and it computes nothing.</p>
 </section>
 <section class="level2" data-number="27.6" id="values-including-wrong-ones">
 <h2 class="anchored" data-anchor-id="values-including-wrong-ones" data-number="27.6"> Values, Including Wrong Ones</h2>
+<p>Computing a formula&rsquo;s value is a separate concern from reading the formula, so it goes in a second module, <code>evaluate.nex</code>, which interns the first. Before it can compute anything, it has to say what a value is.</p>
 <p>A formula can be perfectly well formed and still have no sensible value. <code>A1 / A2</code> is a fine formula until <code>A2</code> is zero. A spreadsheet does not refuse the formula and does not crash: it shows an error <em>in the cell</em>, and any cell computed from that one shows the error too.</p>
 <p>So a value is either a number or the reason there is no number, and once more a union says exactly that:</p>
-<pre><code>-- A cell's value: a number, or the reason it could not be computed.
+<p><code>sheet/evaluate.nex</code></p>
+<pre><code>intern sheet/Formula
+
+-- A cell's value: a number, or the reason it could not be computed.
 union Value
   Num(amount: Real)
   Failed(code: String)
@@ -542,6 +571,7 @@ end</code></pre>
 <pre><code>nex&gt; 120.0 / 0.0
 Infinity</code></pre>
 <p>A spreadsheet that showed <code>Infinity</code> would be hiding the user&rsquo;s mistake behind a number. So division checks for zero itself, and the combining routine passes a failed operand straight through:</p>
+<p><code>sheet/evaluate.nex</code>, continued</p>
 <pre><code>function negate(v: Value): Value
 do
   match v of
@@ -586,6 +616,7 @@ end</code></pre>
 <h2 class="anchored" data-anchor-id="evaluating-against-an-abstraction" data-number="27.7"> Evaluating Against an Abstraction</h2>
 <p>To compute <code>A1 + A2 * 2</code>, the evaluator needs the values of <code>A1</code> and <code>A2</code>. The obvious design passes it the sheet. But the sheet does not exist yet, and when it does, it will be a large object with its own concerns: storing cells, tracking dependencies, recalculating. The evaluator needs exactly one thing from it: the value of a cell, given its name.</p>
 <p>So the evaluator asks for exactly that, through a deferred class (<a href="chapter_14.html#deferred-classes" title="Section 14.8: Deferred Classes">Section 14.8</a>):</p>
+<p><code>sheet/evaluate.nex</code>, continued</p>
 <pre><code>-- Anything formulas can read cell values from.
 deferred class Cell_Source
 feature
@@ -597,6 +628,7 @@ end</code></pre>
 <p>This is the <em>dependency inversion</em> principle: the evaluator, the higher-level logic, depends on a small abstraction that it defines itself, and the sheet will be one implementation of it. The evaluator does not know the sheet exists. That makes it simpler to read, and, as the next section shows, easy to test on its own.</p>
 <p>The precondition belongs to the abstraction and is inherited by every implementation (<a href="chapter_20.html#inheritance-and-contracts" title="Section 20.9: Inheritance and Contracts">Section 20.9</a>): whatever supplies cell values may assume it is asked only about real cell names.</p>
 <p>Evaluation itself is one <code>match</code> over the tree, with a clause for each kind of formula:</p>
+<p><code>sheet/evaluate.nex</code>, continued</p>
 <pre><code>function evaluate(e: Expr, cells: Cell_Source): Value
 do
   match e of
@@ -611,6 +643,7 @@ do
   end
 end</code></pre>
 <p>A function applied to a range evaluates every cell in the range and hands the values to <code>aggregate</code>, which computes the sum, minimum, maximum or average, or returns the first failure among them:</p>
+<p><code>sheet/evaluate.nex</code>, continued</p>
 <pre><code>function aggregate(fn_name: String, values: Array[Value]): Value
 require
   known_function: is_function_name(fn_name)
@@ -638,6 +671,7 @@ do
   end
 end</code></pre>
 <p>The sheet will also need to know which cells a formula reads, to keep track of dependencies. That is another walk over the same tree:</p>
+<p><code>sheet/evaluate.nex</code>, continued</p>
 <pre><code>-- The cells a formula reads.
 function references(e: Expr): Array[String]
 do
@@ -655,8 +689,9 @@ end</code></pre>
 </section>
 <section class="level2" data-number="27.8" id="testing-without-a-sheet">
 <h2 class="anchored" data-anchor-id="testing-without-a-sheet" data-number="27.8"> Testing Without a Sheet</h2>
-<p>Because the evaluator asks only for a <code>Cell_Source</code>, it can be tested before the sheet is written, against a stand-in whose values are fixed in a map. A cell missing from the map reads as zero, as an empty cell will:</p>
-<pre><code>nex&gt; class Fixed_Cells inherit Cell_Source
+<p>That completes <code>evaluate.nex</code>. Because the evaluator asks only for a <code>Cell_Source</code>, it can be tested before the sheet is written, against a stand-in whose values are fixed in a map. A cell missing from the map reads as zero, as an empty cell will:</p>
+<pre><code>nex&gt; intern sheet/Evaluate
+nex&gt; class Fixed_Cells inherit Cell_Source
      create
        make(m: Map[String, Real])
        do
@@ -689,7 +724,7 @@ nex&gt; value_text("A1 / (A2 - 80)", cells)
 "#DIV/0!"
 nex&gt; value_text("1 + A1 / 0", cells)
 "#DIV/0!"</code></pre>
-<p><code>Fixed_Cells</code> is a <em>fake</em>: a real implementation of the abstraction, written for testing, with no behaviour beyond what the test needs. The last two results show errors behaving as values: a division by zero fails, and a formula that adds to the failure fails in turn, without anything raising.</p>
+<p><code>Fixed_Cells</code> is a fake or a <em>mock</em> implementation of the abstraction, written for testing, with no behaviour beyond what the test needs. The last two results show errors behaving as values: a division by zero fails, and a formula that adds to the failure fails in turn, without anything raising.</p>
 <p>The formula language is now complete: it reads text, reports mistakes, and computes values, and it knows nothing about where those values are stored. The next chapter gives it somewhere to store them.</p>
 </section>
 <section class="level2" data-number="27.9" id="summary">
@@ -702,7 +737,7 @@ nex&gt; value_text("1 + A1 / 0", cells)
 <li>Recursive descent turns each grammar rule into one routine; precedence comes from the layering of the rules</li>
 <li>Inside a module, an exception is a convenient way out; at the module&rsquo;s boundary, a <code>Result</code> tells callers that failure is an expected outcome</li>
 <li>Errors that the user should see belong in the data, as values, not in the control flow</li>
-<li>Depending on a small abstraction rather than a large concrete class keeps code simple and makes it testable with a fake</li>
+<li>Depending on a small abstraction rather than a large concrete class keeps code simple and makes it testable with a mock</li>
 </ul>
 </section>
 <section class="level2" data-number="27.10" id="exercises">
