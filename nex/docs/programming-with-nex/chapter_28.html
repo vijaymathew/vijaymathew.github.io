@@ -29,8 +29,8 @@
     <h1 class="opener-title">A Spreadsheet: The Sheet</h1>
   </div>
   <div class="prose">
-<p><a href="chapter_27.html" title="Chapter 27: A Spreadsheet: Formulas">Chapter 27</a> built a formula language that can compute a value from any <code>Cell_Source</code>. This chapter builds the sheet: the object that holds every cell&rsquo;s formula and value, keeps the values current when a formula changes, and refuses any formula that would make a cell depend on itself.</p>
-<p>The sheet is where the program&rsquo;s most important promises live, so it is also where contracts do their most important work. Two of them turn out to shape the class&rsquo;s whole design.</p>
+<p>The last chapter built a formula language that can compute a value from any <code>Cell_Source</code>. This chapter builds the sheet: the object that holds every cell&rsquo;s formula and value, keeps the values current when a formula changes, and refuses any formula that would make a cell depend on itself.</p>
+<p>The sheet is where the program&rsquo;s most important promises live, so it is also where contracts do their most important work.</p>
 <p>All the code in this chapter goes in one file, <code>sheet/sheet.nex</code>, which interns <code>sheet/Evaluate</code>. It holds three classes: <code>Cell</code>, <code>Sheet</code>, and a small one that stands between the sheet and its formulas. <code>Sheet</code> is developed in pieces. It opens in <a href="#the-sheets-state">Section 28.3</a> and ends with the invariant in <a href="#the-sheets-contract">Section 28.2</a>; a listing marked &ldquo;in class <code>Sheet</code>&rdquo; goes between the two.</p>
 <section class="level2" data-number="28.1" id="cells">
 <h2 class="anchored" data-anchor-id="cells" data-number="28.1"> Cells</h2>
@@ -67,7 +67,7 @@ end</code></pre>
 </section>
 <section class="level2" data-number="28.2" id="the-sheets-contract">
 <h2 class="anchored" data-anchor-id="the-sheets-contract" data-number="28.2"> The Sheet&rsquo;s Contract</h2>
-<p>Before writing any of the sheet, it pays to do what <a href="chapter_20.html" title="Chapter 20: Contracts as Design">Chapter 20</a> recommended: state what must be true, and let that shape the code. Two sentences describe a sheet that works:</p>
+<p>Let's proceed with the implementation of the sheet by following what <a href="chapter_20.html" title="Chapter 20: Contracts as Design">Chapter 20</a> recommended: state what must be true, and let that shape the code. Two sentences describe a sheet that works:</p>
 <ul>
 <li>no cell depends on itself, directly or through other cells</li>
 <li>every cell holds the value of its formula</li>
@@ -90,7 +90,7 @@ end</code></pre>
   ensure
     stored: text_of(name) = f.text
   end</code></pre>
-<p>Like the calendar&rsquo;s contract, this one names queries that do not exist yet: <code>would_cycle</code>, <code>is_acyclic</code>, <code>is_up_to_date</code> and <code>text_of</code>. Writing them is most of the rest of the chapter.</p>
+<p>Like the calendar&rsquo;s contract, this one names queries that do not exist yet: <code>would_cycle</code>, <code>is_acyclic</code>, <code>is_up_to_date</code> and <code>text_of</code>. We will write them in the rest of the chapter.</p>
 </section>
 <section class="level2" data-number="28.3" id="the-sheets-state">
 <h2 class="anchored" data-anchor-id="the-sheets-state" data-number="28.3"> The Sheet&rsquo;s State</h2>
@@ -187,7 +187,7 @@ end</code></pre>
       result := cells.get(name).reads
     end
   end</code></pre>
-<p>The set <code>seen</code> stops the search from looking at any cell twice. That matters for speed when many cells read the same few, but it matters more for safety. <code>is_acyclic</code> will ask <code>depends_on</code> about every cell, and it is exactly the query that must give a sensible answer on a sheet that <em>does</em> contain a cycle, if there ever were one. A search that followed a cycle without remembering where it had been would never return.</p>
+<p>The set <code>seen</code> stops the search from looking at any cell twice. That helps with performance when many cells read the same few, but it matters more for safety. <code>is_acyclic</code> will ask <code>depends_on</code> about every cell, and it is exactly the query that must give a sensible answer on a sheet that <em>does</em> contain a cycle, if there ever were one. A search that followed a cycle without remembering where it had been would never return.</p>
 <p>With <code>depends_on</code>, the precondition of <code>set</code> can be written. A new formula for <code>name</code> creates a cycle if it reads <code>name</code> itself, or reads a cell that already depends on <code>name</code>:</p>
 <p><code>sheet/sheet.nex</code>, in class <code>Sheet</code></p>
 <pre><code>  -- Would giving `name` this formula make it depend on itself?
@@ -205,7 +205,7 @@ end</code></pre>
 </section>
 <section class="level2" data-number="28.5" id="recalculating-in-order">
 <h2 class="anchored" data-anchor-id="recalculating-in-order" data-number="28.5"> Recalculating in Order</h2>
-<p>When a cell changes, the cells that read it must be recalculated, and so must the cells that read <em>those</em>. The order matters: in the opening example, <code>A3</code> reads <code>A1</code> and <code>B1</code> reads <code>A3</code>, so after a change to <code>A1</code>, recalculating <code>B1</code> before <code>A3</code> would add up a stale value.</p>
+<p>When a cell changes, the cells that read it must be recalculated, and so must the cells that read <em>those</em>. The order we do the recalculation is important: in the opening example, <code>A3</code> reads <code>A1</code> and <code>B1</code> reads <code>A3</code>, so after a change to <code>A1</code>, recalculating <code>B1</code> before <code>A3</code> would add up a stale value.</p>
 <p>The simplest correct rule is to recalculate every cell, each after the cells it reads. Producing that order is a depth-first walk: before adding a cell to the order, add everything it reads. Its postconditions say what an order must be, so that the walk checks itself:</p>
 <p><code>sheet/sheet.nex</code>, in class <code>Sheet</code></p>
 <pre><code>  -- Every cell, each after the cells it reads.
@@ -347,8 +347,8 @@ nex&gt; sheet.text_of("A1")
 <p>The message describes exactly what went wrong. <code>set</code> stored the new cell for <code>A2</code>, whose value starts at zero, and began recalculating. To compute <code>A2</code>, the evaluator asked the sheet for the value of <code>A1</code>. That call came from outside the class, from the function <code>evaluate</code>, so Nex checked the sheet&rsquo;s invariant on entry, as it does for every call from outside (<a href="chapter_18.html" title="Chapter 18: Invariants">Chapter 18</a>). And at that moment the invariant was false: <code>A2</code> held zero, while its formula said 240.</p>
 <p>Nothing was wrong with the invariant. Halfway through a recalculation, the sheet really is inconsistent; that is what recalculating means. What was wrong was the design, which let outside code call into the sheet while it was in that state. The rule an invariant imposes is stricter than it first appears: it must hold at every moment that a call can come in from outside, and a <em>callback</em>, a call into an object from code that the object itself called, comes in from outside.</p>
 <p>There were two ways out. One weakens the contract: drop <code>consistent</code> from the invariant and make it a postcondition of <code>set</code> and <code>clear</code> instead. The other fixes the design, so that nothing calls back into the sheet while it is updating. The evaluator never needed the whole sheet; it needs values, and that is all <code>Cell_Values</code> gives it. Calls to the view check no invariant of the sheet, because they are not calls to the sheet. The sheet&rsquo;s invariant now holds at every moment anyone outside can observe it, which is what an invariant should mean.</p>
-<p>This is the <em>interface segregation</em> principle at work: a client should depend on an interface as narrow as what it uses. Here a contract found the reason for it.</p>
-<p>The same rule explains one more detail of the code. The queries above, <code>would_cycle</code>, <code>is_up_to_date</code> and <code>is_acyclic</code>, are written with <code>across</code> loops, although <code>any</code> and <code>all</code> with a <code>fn</code> would be shorter. A <code>fn</code> reaches the sheet&rsquo;s routines through the object it captured, so a routine called from inside one is called from outside the class, and the invariant is checked on entry. In <code>reads_come_first</code>, which runs in the middle of a recalculation, that check fails just as the evaluator&rsquo;s did. A query that runs while the object is changing must call its own class&rsquo;s routines directly, and a loop does.</p>
+<p>This is the <em>interface segregation</em> principle at work: a client should depend on an interface as narrow as what it uses.</p>
+<p>The same rule explains one more detail of the code. The queries above, <code>would_cycle</code>, <code>is_up_to_date</code> and <code>is_acyclic</code>, are written with <code>across</code> loops, although <code>any</code> and <code>all</code> with a <code>fn</code> would be shorter. A <code>fn</code> reaches the sheet&rsquo;s routines through the object it captured, so a routine called from inside one is called from outside the class, and the invariant is checked on entry. In <code>reads_come_first</code>, which runs in the middle of a recalculation, that check fails just as the evaluator&rsquo;s did. A query that runs while the object is changing must call its own class&rsquo;s routines directly, and a loop forces us to do exactly that.</p>
 </section>
 <section class="level2" data-number="28.8" id="what-contracts-cost">
 <h2 class="anchored" data-anchor-id="what-contracts-cost" data-number="28.8"> What Contracts Cost</h2>
@@ -360,7 +360,7 @@ nex&gt; sheet.text_of("A1")
 <tr><td><code>--skip-contracts</code></td><td>7.6 s</td></tr>
 </tbody>
 </table>
-<p>About 8 seconds of each run is Nex starting and compiling the program, so the contracts cost roughly six seconds for 99 changes, each followed by checks that recompute the whole sheet several times. An earlier version of this sheet, whose queries were written with <code>all</code> and <code>any</code>, needed more than five minutes for the same chain: every call from inside a <code>fn</code> re-checked the invariant, and each of those checks searched the dependencies of every cell.</p>
+<p>About 8 seconds of each run is Nex starting and compiling the program, so the contracts cost roughly six seconds for 99 changes, each followed by checks that recompute the whole sheet several times.</p>
 <p>The lesson is not that contracts are too expensive to use. Checked contracts found a real design error in the previous section, and they keep checking the evaluation order and every value while the program is being written and tested. For a sheet much larger than this one, run with <code>--skip-contracts</code> once it is tested; Exercise 4 of <a href="chapter_24.html" title="Chapter 24: Interoperability">Chapter 24</a> asked when that is reasonable. But it is worth knowing where the cost comes from: an invariant is checked at every call from outside, so an object that receives many calls should have an invariant that is cheap to check, or few callers.</p>
 </section>
 <section class="level2" data-number="28.9" id="summary">
