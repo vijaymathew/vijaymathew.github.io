@@ -57,6 +57,7 @@
   <li><a href="#queries">Queries</a></li>
   <li><a href="#drawing-commands">Drawing commands</a></li>
   <li><a href="#control-commands">Control commands</a></li>
+  <li><a href="#transformations">Transformations</a></li>
   <li><a href="#input">Input</a></li>
   <li><a href="#pictures">Pictures</a></li>
   </ul></li>
@@ -201,16 +202,21 @@ c.wait_until_closed()    -- keep it on screen until the user closes it</code></p
 <td>Whether this canvas has a window on screen.</td>
 </tr>
 <tr class="even">
+<td><code>push_depth()</code></td>
+<td><code>Integer</code></td>
+<td>How many <code>push</code>es have not been matched by a <code>pop</code> yet.</td>
+</tr>
+<tr class="odd">
 <td><code>color_at(x, y: Real)</code></td>
 <td><code>Color</code></td>
 <td>The color of the pixel at user position (x, y). Requires the point to be inside the scale.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>is_image_file_name(filename: String)</code></td>
 <td><code>Boolean</code></td>
 <td>Whether <code>save</code> understands the file's extension.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>input</code></td>
 <td><code>Canvas_Input</code></td>
 <td>The underlying mouse and keyboard state. See <em>Input</em>.</td>
@@ -381,6 +387,72 @@ c.wait_until_closed()    -- keep it on screen until the user closes it</code></p
 </tr>
 </tbody>
 </table>
+</section>
+<section id="transformations" class="level3">
+<h3 class="anchored" data-anchor-id="transformations">Transformations</h3>
+<p>As in Processing, <code>translate</code>, <code>rotate</code> and <code>scale</code> move, turn and stretch everything drawn after them: shapes, text, pictures, and the pen’s width too. Each one works in the coordinates the earlier ones made, so <code>translate</code> then <code>rotate</code> turns about the new origin, while <code>rotate</code> then <code>translate</code> moves along the turned axes. <code>push</code> saves the transformation together with the pen color, pen radius and font, and <code>pop</code> brings them back:</p>
+<pre class="nex"><code>c.set_x_scale(-1.0, 1.0)
+c.set_y_scale(-1.0, 1.0)
+from let i := 0 until i = 12 do
+  c.push()
+  c.rotate(i * 30.0)          -- a spoke every 30 degrees
+  c.translate(0.6, 0.0)       -- out along the turned x axis
+  c.filled_rectangle(0.0, 0.0, 0.15, 0.05)
+  c.pop()
+  i := i + 1
+end</code></pre>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Arguments</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>translate</code></td>
+<td><code>dx, dy: Real</code></td>
+<td>Move the origin to (dx, dy): what is drawn at (x, y) lands where (x + dx, y + dy) would have.</td>
+</tr>
+<tr class="even">
+<td><code>rotate</code></td>
+<td><code>degrees: Real</code></td>
+<td>Turn what is drawn by <code>degrees</code> counterclockwise about the origin. <code>translate</code> first to turn about another point.</td>
+</tr>
+<tr class="odd">
+<td><code>scale</code></td>
+<td><code>factor: Real</code></td>
+<td>Scale what is drawn by <code>factor</code> about the origin. Requires <code>factor /= 0</code>.</td>
+</tr>
+<tr class="even">
+<td><code>scale</code></td>
+<td><code>fx, fy: Real</code></td>
+<td>Scale by <code>fx</code> across and <code>fy</code> up. A negative factor mirrors. Requires both to be non-zero.</td>
+</tr>
+<tr class="odd">
+<td><code>push</code></td>
+<td>none</td>
+<td>Save the transformation, pen color, pen radius and font.</td>
+</tr>
+<tr class="even">
+<td><code>pop</code></td>
+<td>none</td>
+<td>Bring back what the last unmatched <code>push</code> saved. Requires <code>push_depth &gt; 0</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>How they differ from Processing:</p>
+<ul>
+<li><strong>Units and direction.</strong> Distances are in user coordinates, not pixels, and angles are in degrees, counterclockwise, since y grows upward. That is the same convention <code>picture</code> uses.</li>
+<li><strong>They last.</strong> Nothing resets them between frames, because there is no <code>draw</code> loop. Undo them, or wrap each frame in <code>push</code> and <code>pop</code>.</li>
+<li><strong>What they leave alone.</strong> <code>clear</code> always fills the whole canvas. <code>color_at</code> and <code>mouse_x</code>/<code>mouse_y</code> work in plain user coordinates, ignoring the transformation. <code>set_x_scale</code> and <code>set_y_scale</code> are not saved by <code>push</code>. A transformation made before a scale change is read in the new scale.</li>
+</ul>
 </section>
 <section id="input" class="level3">
 <h3 class="anchored" data-anchor-id="input">Input</h3>

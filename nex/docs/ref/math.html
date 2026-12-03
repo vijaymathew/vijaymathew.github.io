@@ -54,6 +54,7 @@
   <li><a href="#random-support">Support</a></li>
   <li><a href="#random-construction">Construction</a></li>
   <li><a href="#random-methods">Methods</a></li>
+  <li><a href="#random-noise">Noise</a></li>
   <li><a href="#random-functions">Functions</a></li>
   <li><a href="#random-example">Example</a></li>
   </ul></li>
@@ -121,8 +122,30 @@ let different: Random := create Random.make             -- different numbers eve
 <tr class="even">
 <td><code>gaussian</code></td><td>none</td><td><code>Real</code></td><td>A number from the standard normal distribution (the bell curve): mean 0, standard deviation 1. For mean <code>m</code> and spread <code>s</code>, use <code>m + s * gaussian()</code>.</td>
 </tr>
+<tr class="odd">
+<td><code>noise</code></td><td><code>t: Real</code></td><td><code>Real</code></td><td>Perlin noise at time <code>t</code>: a number from <code>-1.0</code> to <code>1.0</code> that changes smoothly as <code>t</code> changes. The same generator always gives the same value for the same <code>t</code>. Requires <code>t</code> to be finite. See <a href="#random-noise">Noise</a>.</td>
+</tr>
 </tbody>
 </table>
+</section>
+<section id="random-noise" class="level3">
+<h3 class="anchored" data-anchor-id="random-noise">Noise</h3>
+<p><code>noise(t)</code> is one-dimensional Perlin noise. Where <code>uniform</code> jumps to an unrelated number on every call, <code>noise</code> drifts: values at nearby <code>t</code> are close, and values far apart are unrelated. That suits anything that should wander rather than jitter, such as a creature’s heading, a gust of wind or the height of a skyline.</p>
+<ul>
+<li>It is <code>0.0</code> at every whole number and changes direction about once per unit, so step <code>t</code> in fractions: <code>t * 0.05</code> gives a slow drift, <code>t * 0.5</code> a busy one.</li>
+<li>To get a range other than <code>-1.0..1.0</code>, scale it: <code>0.5 + 0.5 * noise(t)</code> is from <code>0.0</code> to <code>1.0</code>, and <code>m + s * noise(t)</code> wanders around <code>m</code>.</li>
+<li>It does not take numbers from the generator, so calling <code>noise</code> does not change what <code>uniform</code>, <code>below</code>, <code>between</code> and <code>gaussian</code> return. A generator with the same seed gives the same noise on every run, and a different seed gives a different curve.</li>
+</ul>
+<pre class="nex"><code>let random: Random := create Random.with_seed(7)
+from
+  let frame: Integer := 0
+until
+  frame = 6
+do
+  let x: Real := 200.0 + 100.0 * random.noise(frame.to_real * 0.1)
+  print(x.format(1))     -- 200.0, 205.5, 215.5, 229.1, 242.2, 250.8
+  frame := frame + 1
+end</code></pre>
 </section>
 <section id="random-functions" class="level3">
 <h3 class="anchored" data-anchor-id="random-functions">Functions</h3>
