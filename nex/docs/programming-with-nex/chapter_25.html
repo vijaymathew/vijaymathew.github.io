@@ -280,8 +280,53 @@ Error: Assertion violation: evening
   called from line 26</code></pre>
 <p>As the program grows, add one <code>test_&hellip;</code> function for each part of it, and a call to each at the bottom of <code>tests.nex</code>. The first failure stops the run. For a program of this size that is fine: fix it, and run the tests again. Run them after every change, and they will catch regressions while the change is still fresh in your mind.</p>
 </section>
-<section class="level2" data-number="26.9" id="summary">
-<h2 class="anchored" data-anchor-id="summary" data-number="26.9"> Summary</h2>
+<section class="level2" data-number="26.9" id="letting-the-contracts-test-themselves">
+<h2 class="anchored" data-anchor-id="letting-the-contracts-test-themselves" data-number="26.9"> Letting the Contracts Test Themselves</h2>
+<p>Every test so far was written by hand: you chose the calls and wrote down what they should return. A class with contracts can also be tested another way. Its contracts already say what each call must achieve, so a tool can make up the calls itself and let the contracts judge the results. That tool is <code>nex check</code>.</p>
+<p>Suppose a later change to the <code>Stack</code> makes <code>pop</code> take values from the wrong end of the array:</p>
+<pre><code>pop: G
+require
+  not_empty: items.length &gt; 0
+do
+  result := items.get(0)
+  items.remove(0)
+ensure
+  length_decreased_by_one: items.length = old items.length - 1
+end</code></pre>
+<p>The stack now hands values back in the order they went in, but its contracts do not notice: the length still goes down by one on every call. <code>test_stack_order</code> from <a href="#testing-classes-through-sequences">Section 25.5</a> would catch the mistake, but only because someone thought to write that sequence. For the contract itself to catch it, it must state what <code>pop</code> really promises: that it returns the value that was on top.</p>
+<pre><code>ensure
+  length_decreased_by_one: items.length = old items.length - 1
+  returns_top: result = old items.get(items.length - 1)
+end</code></pre>
+<p>With the class in a file of its own, <code>stack.nex</code>, one command tests it:</p>
+<pre class="text"><code>$ nex check stack.nex
+Checking stack.nex (seed 777316834, compiled)
+
+class Stack[Integer]: 100 sequences, 1568 calls (552 rejected by preconditions)
+  FAIL  Postcondition `returns_top` of Stack.pop does not hold
+        shortest example found (4 steps):
+        let o1 := create Stack[Integer].make
+        o1.push(0)
+        o1.push(1)
+        let r1 := o1.pop    -- Postcondition violation: returns_top
+
+1 failure found. The examples are saved in &hellip;/.nex-check/stack.edn and tried first next time.
+To repeat this run: nex check stack.nex --seed 777316834</code></pre>
+<p><code>nex check</code> created stacks and called <code>push</code> and <code>pop</code> on them in a hundred random sequences, with arguments it made up. A <code>pop</code> on an empty stack breaks the precondition <code>not_empty</code>. That is the checker&rsquo;s mistake, not the stack&rsquo;s, so such calls are dropped and counted as rejected. The contracts judged every other call. When one failed, the checker kept removing steps from the sequence while it still failed, and printed what was left as Nex code. What is left is the smallest case that shows the bug: push two different values, pop, and get the wrong one back.</p>
+<p>Each run tries new sequences, so your numbers will differ. The seed on the last line repeats a run exactly. The example is saved next to <code>stack.nex</code>, and later runs try it first, so once a bug has been found it is checked on every run until it is gone. Put <code>pop</code> right again, and the next run says so:</p>
+<pre class="text"><code>$ nex check stack.nex
+Checking stack.nex (seed 1083317517, compiled)
+  fixed  Stack.pop: the example saved by an earlier run no longer fails this way
+
+class Stack[Integer]: 100 sequences, 3000 calls (826 rejected by preconditions)
+  no failures
+
+No failures found.
+To repeat this run: nex check stack.nex --seed 1083317517</code></pre>
+<p><code>nex check</code> knows only what the contracts say. It could not find this bug before <code>returns_top</code> was written. Nor can it tell a right greeting from a wrong one in <a href="#testing-code-that-touches-the-outside-world">Section 25.7</a>, because nothing in the contract of <code>greeting</code> says that nine o&rsquo;clock is morning. A hand-written test states the answer for one particular case; a contract states a rule for every call. They catch different bugs, so use both: write tests for the cases you know matter, and run <code>nex check</code> to try the ones you did not think of. Its report also names each routine that has no postcondition, where it can find only crashes and broken invariants. Those are the contracts worth strengthening. The <a href="../cmd/check.html">command reference</a> describes what else it reports, and its options.</p>
+</section>
+<section class="level2" data-number="26.10" id="summary">
+<h2 class="anchored" data-anchor-id="summary" data-number="26.10"> Summary</h2>
 <ul>
 <li>Contracts state the law, and tests check particular cases under it; tests also catch regressions after later changes</li>
 <li>The built-in <code>assert</code> statement, with a label naming the case, is enough to begin. Write a helper only when its message should carry the values involved</li>
@@ -290,16 +335,18 @@ Error: Assertion violation: evening
 <li>Cover boundary and error cases, not only normal ones</li>
 <li>Code that depends on the outside world should receive it through an abstraction, so a test can pass a fake</li>
 <li>Keep a program&rsquo;s tests in <code>tests.nex</code> and run them with <code>nex tests.nex</code> after every change</li>
+<li><code>nex check</code> makes up calls to a class and lets its contracts judge them. It finds only what the contracts state, so the stronger the postconditions, the more it finds</li>
 </ul>
 </section>
-<section class="level2" data-number="26.10" id="exercises">
-<h2 class="anchored" data-anchor-id="exercises" data-number="26.10"> Exercises</h2>
+<section class="level2" data-number="26.11" id="exercises">
+<h2 class="anchored" data-anchor-id="exercises" data-number="26.11"> Exercises</h2>
 <p><strong>1.</strong> Write an <code>assert_equal_string</code> helper whose message shows both strings, and use it to test a <code>reverse(s: String): String</code> function, including the empty string and a one-character string.</p>
 <p><strong>2.</strong> Add a <code>peek</code> query to the <code>Stack</code> of this chapter, with a precondition. Write tests for it: one that checks it returns the top value without removing it, and one that checks it is refused on an empty stack.</p>
 <p><strong>3.</strong> Design a test sequence for the <code>Account</code> class of <a href="chapter_16.html#a-worked-example-transfer-between-accounts" title="Section 16.8: A Worked Example: Transfer Between Accounts">Chapter 16</a> that checks deposit, withdrawal, a transfer, and one call that should be refused.</p>
 <p><strong>4.</strong> Write <code>test_word_frequencies</code> for the <code>word_frequencies</code> routine of <a href="chapter_10.html#a-worked-example-word-frequency-counter" title="Section 10.10: A Worked Example: Word Frequency Counter">Chapter 10</a>. Include an ordinary sentence, words that differ only in case, repeated spaces, an empty string and a string of only spaces. Some of these tests will fail. Find out why, fix the routine, and run the tests again.</p>
 <p><strong>5.</strong> A dice game rolls a die with <code>Random</code>. Put the roll behind a <code>deferred class Die</code>, write a fake that returns rolls from a fixed list, and use it to test the rule that a double six wins.</p>
 <p><strong>6.*</strong> Pick one routine whose contract is weaker than what it really promises. Write tests that would catch an incorrect implementation that the current postcondition would let through.</p>
+<p><strong>7.</strong> Put the <code>Account</code> class of <a href="chapter_16.html#a-worked-example-transfer-between-accounts" title="Section 16.8: A Worked Example: Transfer Between Accounts">Chapter 16</a> in a file of its own and run <code>nex check</code> on it. It finds no failures, but its report says why that proves little. Add a postcondition to <code>deposit</code>, <code>withdraw</code> and <code>transfer_to</code> stating what each does to the balances, and an invariant that a balance is never negative. Run <code>nex check</code> again. What does it find? Is the fault in the new contracts or in the class? Fix it, and run the check until it finds nothing.</p>
 </section>
 
   </div>

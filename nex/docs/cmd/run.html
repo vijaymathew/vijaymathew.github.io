@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Running a Program — Nex Command Reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../site.css">
+<script src="../../site.js"></script>
+<link rel="icon" type="image/svg+xml" href="../../assets/icons/nex.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/icons/nex-32.png">
+<link rel="apple-touch-icon" href="../../assets/icons/nex-180.png">
+</head>
+<body>
+<nav class="nav">
+<div class="wrap">
+<a class="brand" href="../../../nex.html"><img src="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-light="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-dark="../../assets/logo/nex-logo-concept-7-orbit-n-dark.svg" alt="">nex</a>
+<div class="nav-links">
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<a href="../../../nex.html#learn">Learn</a>
+<a href="../../../nex.html#install">Install</a>
+<a class="gh" href="https://github.com/vijaymathew/nex" target="_blank" rel="noopener">GitHub ↗</a>
+</div>
+<button class="toggle" id="theme" aria-label="Toggle dark mode" title="Toggle theme">🌙</button>
+</div>
+</nav>
+<div class="wrap">
+<header class="page-head">
+<span class="eyebrow">// commands</span>
+<h1>Running a Program</h1>
+</header>
+<div class="doc">
+<aside class="side">
+<div class="ref-search">
+<input type="search" id="ref-q" placeholder="Search the commands…" aria-label="Search the commands" autocomplete="off">
+<div class="ref-results" id="ref-results"></div>
+</div>
+<details class="toc" open>
+<summary>Nex Command Reference</summary>
+<ul><li><a href="index.html">Contents</a></li><li><a href="run.html" class="on">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html">Testing Against Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
+</details>
+<details class="toc" open>
+<summary>On this page</summary>
+<ul>
+<li><a href="#options">Options</a>
+<ul>
+<li><a href="#interpret"><code>--interpret</code></a></li>
+<li><a href="#skip-contracts"><code>--skip-contracts</code></a></li>
+<li><a href="#max-errors-n"><code>--max-errors N</code></a></li>
+<li><a href="#classpath-entries"><code>--classpath ENTRIES</code></a></li>
+</ul></li>
+<li><a href="#program-arguments">Program arguments</a></li>
+<li><a href="#scripts">Scripts</a></li>
+<li><a href="#exit-status">Exit status</a></li>
+</ul>
+</details>
+</aside>
+<main>
+<div class="prose">
+<pre class="text"><code class="language-text">nex FILE [--interpret] [--skip-contracts] [--max-errors N] [--classpath ENTRIES] [program-args...]
+</code></pre>
+<p>Parses, type-checks and runs <code>FILE</code>. The program is compiled for the JVM
+in memory and run there. Nothing is written to disk; to get a JAR, use
+<a href="compile.html"><code>nex compile jvm</code></a>.</p>
+<p><code>FILE</code> is a <code>.nex</code> file, or any file whose first line starts with <code>#!</code> (see
+<a href="#scripts">Scripts</a>).</p>
+<p>A program with a syntax or type error does not run. Type checking reports
+up to 10 errors at once, at most one per routine or top-level statement.</p>
+<section class="level2" id="options"><h2 class="anchored" data-anchor-id="options">Options</h2>
+<section class="level3" id="interpret"><h3 class="anchored" data-anchor-id="interpret"><code>--interpret</code></h3>
+<p>Runs the program on the tree-walking interpreter instead of compiling it.
+The interpreter supports every construct, including the few the compiled
+backend does not. Without this option, a program that uses such a construct
+is reported as an error that names the construct and suggests
+<code>--interpret</code>.</p>
+</section><section class="level3" id="skip-contracts"><h3 class="anchored" data-anchor-id="skip-contracts"><code>--skip-contracts</code></h3>
+<p>Turns <code>require</code>, <code>ensure</code>, class <code>invariant</code> and loop <code>invariant</code> and
+<code>variant</code> checks into no-ops. A bare <code>assert</code> still runs. This option is
+meant for a trusted build where speed matters. It is risky wherever input
+is untrusted or bugs may remain.</p>
+</section><section class="level3" id="max-errors-n"><h3 class="anchored" data-anchor-id="max-errors-n"><code>--max-errors N</code></h3>
+<p>Reports at most <code>N</code> type errors (default 10). <code>N</code> must be a positive
+integer.</p>
+</section><section class="level3" id="classpath-entries"><h3 class="anchored" data-anchor-id="classpath-entries"><code>--classpath ENTRIES</code></h3>
+<p>Puts extra JAR files or folders on the classpath, for Java interop. See
+<a href="environment.html#classpath">The Launcher and its Environment</a>.</p>
+</section></section><section class="level2" id="program-arguments"><h2 class="anchored" data-anchor-id="program-arguments">Program arguments</h2>
+<p>Arguments after <code>FILE</code> are passed to the program, which reads them with
+<code>Process.command_line()</code>:</p>
+<pre class="nex"><code class="language-nex">let args := (create Process).command_line()
+print(args)
+</code></pre>
+<pre class="text"><code class="language-text">$ nex args.nex one two
+["one", "two"]
+</code></pre>
+<p><code>nex</code> reads its own options from anywhere on the command line, so the
+program never sees <code>--interpret</code>, <code>--skip-contracts</code>, <code>--max-errors</code> (with
+its value) or <code>--classpath</code> (with its value), even when they come after
+<code>FILE</code>.</p>
+</section><section class="level2" id="scripts"><h2 class="anchored" data-anchor-id="scripts">Scripts</h2>
+<p>A file whose first line starts with <code>#!</code> can be run directly. It does not
+need the <code>.nex</code> extension:</p>
+<pre class="text"><code class="language-text">$ cat hello
+#!/usr/bin/env nex
+let args := (create Process).command_line()
+print("Hello, " + args.get(0) + "!")
+$ chmod +x hello
+$ ./hello World
+"Hello, World!"
+</code></pre>
+<p>Nex skips the <code>#!</code> line, and <a href="format.html"><code>nex format</code></a> keeps it. Prefer
+<code>#!/usr/bin/env nex</code> to a fixed path such as <code>#!/usr/local/bin/nex</code>. <code>nex</code>
+is itself a shell script, and not every system allows a <code>#!</code> line to name
+one directly.</p>
+</section><section class="level2" id="exit-status"><h2 class="anchored" data-anchor-id="exit-status">Exit status</h2>
+<ul>
+<li>0: the program ran to its end.</li>
+<li>1: a syntax error, a type error, or an exception the program did not
+  rescue.</li>
+</ul>
+<p>A program can set its own status with the built-in <code>exit(status)</code>.</p></section>
+</div>
+<div class="next-cards"><a class="next-card" href="index.html"><small>← previous</small><b>Contents</b></a><a class="next-card" href="repl.html"><small>next →</small><b>The REPL</b></a></div>
+</main>
+</div>
+</div>
+<footer>
+<div class="wrap">
+<span class="mono">nex</span>
+<a href="https://github.com/vijaymathew/nex">GitHub</a>
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<span class="r">by <a href="../../../index.html">Vijay Mathew</a></span>
+</div>
+</footer>
+<script src="ref.js"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compiling — Nex Command Reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../site.css">
+<script src="../../site.js"></script>
+<link rel="icon" type="image/svg+xml" href="../../assets/icons/nex.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/icons/nex-32.png">
+<link rel="apple-touch-icon" href="../../assets/icons/nex-180.png">
+</head>
+<body>
+<nav class="nav">
+<div class="wrap">
+<a class="brand" href="../../../nex.html"><img src="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-light="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-dark="../../assets/logo/nex-logo-concept-7-orbit-n-dark.svg" alt="">nex</a>
+<div class="nav-links">
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<a href="../../../nex.html#learn">Learn</a>
+<a href="../../../nex.html#install">Install</a>
+<a class="gh" href="https://github.com/vijaymathew/nex" target="_blank" rel="noopener">GitHub ↗</a>
+</div>
+<button class="toggle" id="theme" aria-label="Toggle dark mode" title="Toggle theme">🌙</button>
+</div>
+</nav>
+<div class="wrap">
+<header class="page-head">
+<span class="eyebrow">// commands</span>
+<h1>Compiling</h1>
+</header>
+<div class="doc">
+<aside class="side">
+<div class="ref-search">
+<input type="search" id="ref-q" placeholder="Search the commands…" aria-label="Search the commands" autocomplete="off">
+<div class="ref-results" id="ref-results"></div>
+</div>
+<details class="toc" open>
+<summary>Nex Command Reference</summary>
+<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html" class="on">Compiling</a></li><li><a href="check.html">Testing Against Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
+</details>
+<details class="toc" open>
+<summary>On this page</summary>
+<ul>
+<li><a href="#options">Options</a>
+<ul>
+<li><a href="#skip-contracts"><code>--skip-contracts</code></a></li>
+<li><a href="#max-errors-n"><code>--max-errors N</code></a></li>
+<li><a href="#classpath-entries"><code>--classpath ENTRIES</code></a></li>
+</ul></li>
+<li><a href="#exit-status">Exit status</a></li>
+</ul>
+</details>
+</aside>
+<main>
+<div class="prose">
+<pre class="text"><code class="language-text">nex compile jvm FILE [OUTPUT-DIR] [--skip-contracts] [--max-errors N] [--classpath ENTRIES]
+</code></pre>
+<p>Compiles <code>FILE</code>, and the files it interns, to a standalone JAR in
+<code>OUTPUT-DIR</code>, or in the current folder when it is left out. The folder is
+created if it does not exist. <code>jvm</code> is the only target.</p>
+<p>The JAR is named after the file: <code>app.nex</code> becomes <code>app.jar</code>. Characters
+other than letters, digits and <code>_</code> become <code>_</code>, and a name that would start
+with a digit gets a leading <code>_</code>, so <code>2-hello.nex</code> becomes <code>_2_hello.jar</code>.
+The command prints the JAR's path and its main class:</p>
+<pre class="text"><code class="language-text">$ nex compile jvm app.nex build/
+Compiled /home/ann/app.nex -&gt; /home/ann/build/app.jar
+Main class: nex.file.app.__nex.Main
+</code></pre>
+<p>The JAR holds the program and everything it needs to run, Nex's runtime
+included. Run it with Java 17 or later. Arguments after the JAR's name are
+the program's, read with <code>Process.command_line()</code>:</p>
+<pre class="text"><code class="language-text">$ java -jar build/app.jar one two
+</code></pre>
+<p>The program runs as it does under <a href="run.html"><code>nex FILE</code></a>.</p>
+<section class="level2" id="options"><h2 class="anchored" data-anchor-id="options">Options</h2>
+<section class="level3" id="skip-contracts"><h3 class="anchored" data-anchor-id="skip-contracts"><code>--skip-contracts</code></h3>
+<p>Compiles <code>require</code>, <code>ensure</code>, class <code>invariant</code> and loop <code>invariant</code> and
+<code>variant</code> checks to nothing. A bare <code>assert</code> still runs. This option is for a
+trusted release build where speed matters. It is risky wherever input is
+untrusted or bugs may remain.</p>
+</section><section class="level3" id="max-errors-n"><h3 class="anchored" data-anchor-id="max-errors-n"><code>--max-errors N</code></h3>
+<p>Reports at most <code>N</code> type errors (default 10).</p>
+</section><section class="level3" id="classpath-entries"><h3 class="anchored" data-anchor-id="classpath-entries"><code>--classpath ENTRIES</code></h3>
+<p>Puts extra JAR files or folders on the classpath, for Java interop, while
+compiling. They are also copied into the output JAR, so it runs without
+them. See <a href="environment.html#classpath">The Launcher and its Environment</a>.</p>
+</section></section><section class="level2" id="exit-status"><h2 class="anchored" data-anchor-id="exit-status">Exit status</h2>
+<ul>
+<li>0: the JAR was written.</li>
+<li>1: a syntax or type error, a construct the compiled backend does not
+  support, or a missing or wrong argument.</li>
+</ul></section>
+</div>
+<div class="next-cards"><a class="next-card" href="repl.html"><small>← previous</small><b>The REPL</b></a><a class="next-card" href="check.html"><small>next →</small><b>Testing Against Contracts</b></a></div>
+</main>
+</div>
+</div>
+<footer>
+<div class="wrap">
+<span class="mono">nex</span>
+<a href="https://github.com/vijaymathew/nex">GitHub</a>
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<span class="r">by <a href="../../../index.html">Vijay Mathew</a></span>
+</div>
+</footer>
+<script src="ref.js"></script>
+</body>
+</html>
