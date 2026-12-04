@@ -2,7 +2,10 @@
 title: When Code Is Cheap, Design the Promises
 tags: [software-design, contracts, ai]
 summary: AI has made code cheap to write but no cheaper to trust. Here we examine how that affects two aspects of software engineering — specification and keeping track of program evolution.
+updated: 2026-12-04
 ---
+
+> **Update, December 2026:** [`nex check`](nex-check.html) has since been run on the examples in this post. It makes up calls to a class and lets the contracts judge the results. It found both broken word wrappers below on its own, with the auto-generated test cases: `wrap("x y", 2)` and `wrap("x y", 3)`. It also found the fee bug in the `Account` example even after the postcondition was loosened, because the invariant still catches it. And it found a bug in the specification itself: `is_filled` crashes on a line with no words, such as `is_filled(["", ""], 0)`. [Contracts That Test Themselves](nex-check.html) explains how, and gives the fix.
 
 Generating code is no longer the expensive part of building software. Describe a routine to a model and you get an apparently correct implementation in seconds. Ask for a change and it's done just as fast. What hasn't become cheaper is knowing whether the code does what it should, and whether it still does after many changes by a model that need not remember any of the earlier ones.
 

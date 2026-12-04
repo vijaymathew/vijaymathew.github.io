@@ -5,8 +5,132 @@
   <link href="https://schemer.in/nex/blog/feed.xml" rel="self"/>
   <link href="https://schemer.in/nex/blog/"/>
   <id>https://schemer.in/nex/blog/</id>
-  <updated>2026-11-15T00:00:00Z</updated>
+  <updated>2026-12-04T00:00:00Z</updated>
   <author><name>Vijay Mathew</name></author>
+  <entry>
+    <title>Contracts That Test Themselves</title>
+    <link href="https://schemer.in/nex/blog/nex-check.html"/>
+    <id>https://schemer.in/nex/blog/nex-check.html</id>
+    <published>2026-12-04T00:00:00Z</published>
+    <updated>2026-12-04T00:00:00Z</updated>
+    <summary>How nex automatically turns a program&#x27;s contracts into a test suite.</summary>
+    <category term="contracts"/>
+    <category term="ai"/>
+    <category term="software-design"/>
+    <content type="html" xml:base="https://schemer.in/nex/blog/">&lt;p&gt;&lt;a href=&quot;when-code-is-cheap.html&quot;&gt;When Code Is Cheap, Design the Promises&lt;/a&gt; made it clear that a contract catches a violation only when the code path that breaks it runs. A postcondition is checked on every call, but only on the calls that happen. Something has to make the calls that reach those paths before users do, and that something is usually a test suite.&lt;/p&gt;
+&lt;p&gt;When a model writes the code, it often writes the tests too, from the same reading of the same prompt. A case it didn&amp;rsquo;t think of while writing the code is a case it is unlikely to think of while writing the tests. The tests pass, and the bug they share stays.&lt;/p&gt;
+&lt;p&gt;Nex now has a command that closes that gap. &lt;code&gt;nex check&lt;/code&gt; makes up the calls itself, and lets the contracts decide whether each one went right. Nobody writes a test, and the inputs don&amp;rsquo;t come from whoever wrote the code: they are drawn from the parameter types, limited only by the preconditions. A wrong assumption in the code is caught wherever it contradicts a contract. A wrong assumption in the contracts is another matter, and I&amp;rsquo;ll come back to it.&lt;/p&gt;
+&lt;h2 id=&quot;the-word-wrapper-checked&quot;&gt;The word wrapper, checked&lt;/h2&gt;
+&lt;p&gt;The earlier post specified word wrapping as a deferred class, &lt;code&gt;Wrapper&lt;/code&gt;, whose postconditions say that every line fits, that no word is lost or reordered, and that every line is full. A model then filled in the algorithm in &lt;code&gt;Greedy_Wrapper&lt;/code&gt;. To show the contract at work, I broke the algorithm by leaving the space out of a length check:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;      elseif line.length + w.length &amp;lt;= width then   -- forgot the space
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;and then worked out by hand an input that exposes it: &lt;code&gt;&quot;hello world&quot;&lt;/code&gt;, at width 10.&lt;/p&gt;
+&lt;p&gt;Here is what &lt;code&gt;nex check&lt;/code&gt; does with the same file, with no input given to it:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;$ nex check wrap.nex
+Checking wrap.nex (seed 762316874, compiled)
+
+class Greedy_Wrapper: 100 sequences, 1796 calls (406 rejected by preconditions)
+  FAIL  Index_Out_Of_Bounds in Wrapper.is_filled: Index 0 out of bounds for length 0
+        shortest example found (2 steps):
+        let o1 := create Greedy_Wrapper
+        let r1 := o1.is_filled([&amp;quot;&amp;quot;, &amp;quot;&amp;quot;], 0)    -- Index 0 out of bounds for length 0
+  FAIL  Postcondition `lines_fit` of Greedy_Wrapper.wrap does not hold
+        shortest example found (2 steps):
+        let o1 := create Greedy_Wrapper
+        let r1 := o1.wrap(&amp;quot;x y&amp;quot;, 2)    -- Postcondition violation: lines_fit
+  note  no postcondition, so only crashes can be found in: is_filled, words
+
+2 failures found.
+To repeat this run: nex check wrap.nex --seed 762316874
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The second failure is the bug I planted, and &lt;code&gt;wrap(&quot;x y&quot;, 2)&lt;/code&gt; is a better example of it than the &lt;code&gt;&quot;hello world&quot;&lt;/code&gt; I worked out by hand. Two one-letter words and a width of 2: the broken check thinks &lt;code&gt;&quot;x&quot;&lt;/code&gt; and &lt;code&gt;&quot;y&quot;&lt;/code&gt; fit on one line, and &lt;code&gt;&quot;x y&quot;&lt;/code&gt; is three characters long. It can&amp;rsquo;t get any smaller than that.&lt;/p&gt;
+&lt;p&gt;The one-word-per-line implementation from the same post fares no better. &lt;code&gt;nex check&lt;/code&gt; reports &lt;code&gt;wrap(&quot;x y&quot;, 3)&lt;/code&gt; breaking &lt;code&gt;filled&lt;/code&gt;: both words fit on one line, but the implementation used two.&lt;/p&gt;
+&lt;h2 id=&quot;a-bug-in-the-specification&quot;&gt;A bug in the specification&lt;/h2&gt;
+&lt;p&gt;The first failure is one I didn&amp;rsquo;t plant. It isn&amp;rsquo;t in the implementation at all. It is in &lt;code&gt;is_filled&lt;/code&gt;, one of the helpers the contract is written with:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;  is_filled(lines: Array[String], width: Integer): Boolean
+    note &amp;quot;No line has room for the first word of the line after it.&amp;quot;
+  do
+    result := true
+    from let i := 0 until result = false or i &amp;gt;= lines.length - 1 do
+      let next_word := words(lines.get(i + 1)).get(0)
+      ...
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;words(lines.get(i + 1)).get(0)&lt;/code&gt; assumes that every line after the first has a word on it. Give it a line with no words and it crashes. In the earlier post I said these helpers &amp;ldquo;are small enough to check by reading them&amp;rdquo;. I read this one, and I missed it.&lt;/p&gt;
+&lt;p&gt;Note that despite its small size, &lt;code&gt;is_filled&lt;/code&gt; is an important part of the specification because it&amp;rsquo;s what the &lt;code&gt;filled&lt;/code&gt; postcondition calls. An implementation that returned an empty line by mistake wouldn&amp;rsquo;t be told which promise it broke. Instead, the check itself would crash. The fix is to look before taking the first word:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;      let next_words := words(lines.get(i + 1))
+      if next_words.length &amp;gt; 0 and
+         lines.get(i).length + 1 + next_words.get(0).length &amp;lt;= width then
+        result := false
+      end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;With that fixed, and the space put back in &lt;code&gt;Greedy_Wrapper&lt;/code&gt;, the run is clean:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;$ nex check wrap.nex
+Checking wrap.nex (seed 2003817365, compiled)
+
+class Greedy_Wrapper: 100 sequences, 3000 calls (649 rejected by preconditions)
+  no failures
+  note  no postcondition, so only crashes can be found in: is_filled, words
+
+No failures found.
+To repeat this run: nex check wrap.nex --seed 2003817365
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2 id=&quot;why-contracts-make-this-possible&quot;&gt;Why contracts make this possible&lt;/h2&gt;
+&lt;p&gt;Generating tests automatically is an old idea. Random testing is older than most programming languages, and property-based testing, from QuickCheck onwards, made it practical. Every tool of this kind runs into the same two problems:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;Which inputs are allowed?&lt;/strong&gt; A random input that the routine was never meant to accept proves nothing when it fails. It is the test&amp;rsquo;s mistake, not the code&amp;rsquo;s.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;What is the right answer?&lt;/strong&gt; A test is only as good as its &lt;em&gt;oracle&lt;/em&gt;, the part that decides whether a result is correct. Without one, all a random test can catch is a crash.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Property-based testing solves both by having you write them: a generator for the valid inputs, and properties for the oracle, kept apart from the code they test. In a language with contracts, both are already written. They are part of the code, and they are written for exactly this purpose:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Preconditions say which calls are allowed.&lt;/strong&gt; &lt;code&gt;nex check&lt;/code&gt; generates arguments freely and drops every call whose precondition doesn&amp;rsquo;t hold. That&amp;rsquo;s the &amp;ldquo;406 rejected by preconditions&amp;rdquo; in the report above.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Postconditions and invariants are the oracle.&lt;/strong&gt; They are checked on every call that gets through. An invariant is checked after every call in a sequence, on every object the sequence has made.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;This isn&amp;rsquo;t a new observation. Eiffel&amp;rsquo;s AutoTest made the same use of contracts years ago, and Bertrand Meyer and his colleagues describe it in &lt;a href=&quot;https://se.inf.ethz.ch/people/wei/papers/programs_that_test_themselves.pdf&quot;&gt;Programs That Test Themselves&lt;/a&gt; (IEEE Computer, 2009). &lt;code&gt;nex check&lt;/code&gt; brings that idea to Nex.&lt;/p&gt;
+&lt;p&gt;Design by contract adds one thing that random testing on its own doesn&amp;rsquo;t have: a rule for &lt;strong&gt;who is to blame&lt;/strong&gt;. A precondition that fails on a call &lt;code&gt;nex check&lt;/code&gt; made is the checker&amp;rsquo;s mistake, so the call is dropped. Once the precondition has held, the routine is responsible for everything after it. A broken postcondition, a broken invariant or a crash is a failure. So is a broken precondition of a routine &lt;em&gt;it&lt;/em&gt; calls, because then the routine is the caller that got it wrong. An exception the routine raises on purpose is the routine reporting an error, not breaking a promise, so it is noted and not counted (unless you pass &lt;code&gt;--strict&lt;/code&gt;).&lt;/p&gt;
+&lt;p&gt;That rule is what keeps the report dependable. Every &lt;code&gt;FAIL&lt;/code&gt; is a promise that the code broke on a call it had agreed to accept. None of them is a false alarm from a call that was never allowed in the first place.&lt;/p&gt;
+&lt;p&gt;The rest is search. &lt;code&gt;nex check&lt;/code&gt; makes objects with each creation procedure and calls their public routines in random sequences, up to 30 calls long. It passes objects made earlier in the sequence as arguments. It favours integers close to the values of the object&amp;rsquo;s own fields, and strings and numbers that appear in the program. When a sequence fails, it shrinks it: it removes steps and simplifies values for as long as the same contract still fails. That&amp;rsquo;s how the bug in &lt;code&gt;Greedy_Wrapper&lt;/code&gt; comes out as &lt;code&gt;wrap(&quot;x y&quot;, 2)&lt;/code&gt; and not as a 30-step sequence of random strings.&lt;/p&gt;
+&lt;h2 id=&quot;where-it-fits-in-an-ai-workflow&quot;&gt;Where it fits in an AI workflow&lt;/h2&gt;
+&lt;p&gt;&lt;a href=&quot;when-code-is-cheap.html&quot;&gt;&lt;em&gt;When Code Is Cheap&lt;/em&gt;&lt;/a&gt; argued for a division of labour: people decide and review the contracts, and models write the bodies. &lt;code&gt;nex check&lt;/code&gt; is what makes the second half cheap to verify. It checks every body against its contracts without anyone writing a test for it.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;It gives an agent a tight loop.&lt;/strong&gt; Change the code, run &lt;code&gt;nex check&lt;/code&gt;, read the result. The exit status is 1 when something failed, so a script or a CI job can act on it. Each run of the examples in this post took about seven seconds. The report is written in Nex: a failure is a few statements that make objects and call them. A model reads that like any other code. Pasted after the class, the statements reproduce the failure with the ordinary &lt;code&gt;nex&lt;/code&gt; command, so the failing run can become a regression test in one step.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;It doesn&amp;rsquo;t share the code&amp;rsquo;s blind spots.&lt;/strong&gt; The inputs come from the parameter types and the preconditions, not from anyone&amp;rsquo;s reading of the prompt. Nobody would think to test word wrapping on &lt;code&gt;&quot;x y&quot;&lt;/code&gt; at width 2. &lt;code&gt;nex check&lt;/code&gt; got there because it is short. But it judges by the contracts, so a mistake that is in the contracts as well as the code passes unnoticed.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Loosening one contract doesn&amp;rsquo;t hide a bug from the others.&lt;/strong&gt; The same post showed an agent asked to add a fee of 1 to every withdrawal. The postcondition caught the change, so the agent loosened the postcondition until the program ran again:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;  withdraw(amount: Integer)
+  require
+    positive: amount &amp;gt; 0
+    enough: amount &amp;lt;= balance
+  do
+    balance := balance - amount - 1   -- new: a flat fee
+  ensure
+    decreased: balance &amp;lt; old balance
+  end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&amp;ldquo;Every check passes,&amp;rdquo; I wrote. That was true of the calls the program made. &lt;code&gt;nex check&lt;/code&gt; makes others:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;$ nex check account.nex
+Checking account.nex (seed 1381367237, compiled)
+
+class Account: 100 sequences, 2022 calls (1150 rejected by preconditions)
+  FAIL  Class invariant `never_overdrawn` does not hold after Account.withdraw
+        shortest example found (3 steps):
+        let o1 := create Account
+        o1.deposit(100)
+        o1.withdraw(100)    -- Class invariant violation: never_overdrawn
+
+1 failure found.
+To repeat this run: nex check account.nex --seed 1381367237
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Withdraw everything, pay the fee, and the account is overdrawn. The invariant still promised it never would be. Contracts overlap, so weakening one rarely silences them all.&lt;/p&gt;
+&lt;p&gt;Rarely, but not never. An agent that also tightened the precondition to &lt;code&gt;amount + 1 &amp;lt;= balance&lt;/code&gt; would get a clean run, because the class now keeps the promises it states. They just aren&amp;rsquo;t the promises it made before. &lt;code&gt;nex check&lt;/code&gt; checks the code against the contracts. It can&amp;rsquo;t tell you whether the contracts still say what you meant. That&amp;rsquo;s the job of the contract review described in &lt;em&gt;When Code Is Cheap&lt;/em&gt;, and the two work together: review keeps the contracts right, and &lt;code&gt;nex check&lt;/code&gt; keeps the code to them.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;The notes show where the contracts are thin.&lt;/strong&gt; The report lists the routines that have no postcondition, where &lt;code&gt;nex check&lt;/code&gt; can only find crashes. For a model writing code, those are the places where nothing constrains it. Asking it to propose postconditions for them, and reviewing what it proposes, is a good use of its time and yours.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Failures are remembered.&lt;/strong&gt; A failure is saved in a &lt;code&gt;.nex-check/&lt;/code&gt; folder next to the file and tried first on the next run. It is reported as &lt;code&gt;fixed&lt;/code&gt; once it passes, and then forgotten. An agent starting a new session doesn&amp;rsquo;t remember the bug the last session found. The folder does.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;It won&amp;rsquo;t touch the outside world.&lt;/strong&gt; A routine that may use files, the network, the clock, the console or threads isn&amp;rsquo;t called unless you pass &lt;code&gt;--allow-effects&lt;/code&gt;. The report says which ones were skipped. That makes it safe to hand to an agent or run in CI: random calls won&amp;rsquo;t delete a file or send a request.&lt;/p&gt;
+&lt;h2 id=&quot;limits&quot;&gt;Limits&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;nex check&lt;/code&gt; finds only what the contracts say. A routine with no postcondition can still return the wrong answer. A contract that is too weak is a test that is too weak. And a property no contract states, such as &amp;ldquo;a withdrawal costs exactly one in fees&amp;rdquo;, needs a test that states it. Hand-written tests and &lt;code&gt;nex check&lt;/code&gt; find different bugs, so use both.&lt;/p&gt;
+&lt;p&gt;It is also a search with a time limit, not a proof. It finds bugs that short sequences of generated values can reach. A bug that needs one particular twelve-character string probably won&amp;rsquo;t show up. &amp;ldquo;No failures found&amp;rdquo; means none were found in this run. The seed at the end of the report repeats the run exactly.&lt;/p&gt;
+&lt;h2 id=&quot;conclusion&quot;&gt;Conclusion&lt;/h2&gt;
+&lt;p&gt;Contracts were already doing three jobs in Nex: specification, documentation and runtime checking. &lt;code&gt;nex check&lt;/code&gt; adds a fourth. The preconditions tell it which calls to make, the postconditions and invariants tell it what went wrong, and the rules of design by contract tell it whose fault it was. None of that had to be written for testing. It was there already, because the contracts were.&lt;/p&gt;
+&lt;p&gt;That matters most when code is cheap. Code can be generated, regenerated and rewritten by a model that remembers none of it, so each new version has to be checked again. With &lt;code&gt;nex check&lt;/code&gt;, the contracts can do that checking without anyone writing a test.&lt;/p&gt;
+&lt;p&gt;The &lt;a href=&quot;../docs/cmd/check.html&quot;&gt;command reference&lt;/a&gt; describes the options, and &lt;a href=&quot;../docs/programming-with-nex/chapter_25.html#letting-the-contracts-test-themselves&quot;&gt;Chapter 25 of Programming with Nex&lt;/a&gt; walks through a first example.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Characters, not code units: Strings and Chars in Nex</title>
     <link href="https://schemer.in/nex/blog/strings-and-chars.html"/>
@@ -217,12 +341,15 @@ nex&amp;gt; #😀.compare(#｡)
     <link href="https://schemer.in/nex/blog/when-code-is-cheap.html"/>
     <id>https://schemer.in/nex/blog/when-code-is-cheap.html</id>
     <published>2026-10-30T00:00:00Z</published>
-    <updated>2026-10-30T00:00:00Z</updated>
+    <updated>2026-12-04T00:00:00Z</updated>
     <summary>AI has made code cheap to write but no cheaper to trust. Here we examine how that affects two aspects of software engineering — specification and keeping track of program evolution.</summary>
     <category term="software-design"/>
     <category term="contracts"/>
     <category term="ai"/>
-    <content type="html" xml:base="https://schemer.in/nex/blog/">&lt;p&gt;Generating code is no longer the expensive part of building software. Describe a routine to a model and you get an apparently correct implementation in seconds. Ask for a change and it&amp;rsquo;s done just as fast. What hasn&amp;rsquo;t become cheaper is knowing whether the code does what it should, and whether it still does after many changes by a model that need not remember any of the earlier ones.&lt;/p&gt;
+    <content type="html" xml:base="https://schemer.in/nex/blog/">&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;Update, December 2026:&lt;/strong&gt; &lt;a href=&quot;nex-check.html&quot;&gt;&lt;code&gt;nex check&lt;/code&gt;&lt;/a&gt; has since been run on the examples in this post. It makes up calls to a class and lets the contracts judge the results. It found both broken word wrappers below on its own, with the auto-generated test cases: &lt;code&gt;wrap(&quot;x y&quot;, 2)&lt;/code&gt; and &lt;code&gt;wrap(&quot;x y&quot;, 3)&lt;/code&gt;. It also found the fee bug in the &lt;code&gt;Account&lt;/code&gt; example even after the postcondition was loosened, because the invariant still catches it. And it found a bug in the specification itself: &lt;code&gt;is_filled&lt;/code&gt; crashes on a line with no words, such as &lt;code&gt;is_filled([&quot;&quot;, &quot;&quot;], 0)&lt;/code&gt;. &lt;a href=&quot;nex-check.html&quot;&gt;Contracts That Test Themselves&lt;/a&gt; explains how, and gives the fix.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;Generating code is no longer the expensive part of building software. Describe a routine to a model and you get an apparently correct implementation in seconds. Ask for a change and it&amp;rsquo;s done just as fast. What hasn&amp;rsquo;t become cheaper is knowing whether the code does what it should, and whether it still does after many changes by a model that need not remember any of the earlier ones.&lt;/p&gt;
 &lt;p&gt;The &lt;a href=&quot;../designed-for-correctness.html&quot;&gt;essay on why Nex is designed for correctness&lt;/a&gt; attempts to show why design by contract is important in the age of LLM-generated code. This post follows that argument in two directions. The first is what happens to specification and documentation when the implementation becomes the cheap part. The second is why tracking how software &lt;em&gt;evolves&lt;/em&gt; becomes more important, and a practical way to do it.&lt;/p&gt;
 &lt;h2 id=&quot;the-specification-becomes-the-source&quot;&gt;The specification becomes the source&lt;/h2&gt;
 &lt;p&gt;Here is a typical specification that gets written in tickets, design docs and prompts every day:&lt;/p&gt;
