@@ -46,12 +46,14 @@
 
 <pre><code>-- Partial knowledge about a price: it lies somewhere in [low, high].
 class Price_Range
-  create make(l: Money, h: Money)
-  require
-  ordered: l &lt;= h              -- an empty range is a contradiction; see below
-  do
-  low := l  high := h
-  end
+  create
+    make(l: Money, h: Money)
+    require
+      ordered: l &lt;= h            -- an empty range is a contradiction; see below
+    do
+      low := l
+      high := h
+    end
 feature
   low: Money
   high: Money
@@ -66,7 +68,10 @@ feature
     result := create Price_Range.make(l, h)
   end
 
-  is_known(): Boolean do result := low = high end
+  is_known(): Boolean
+  do
+    result := low = high
+  end
 invariant
   ordered: low &lt;= high
 end</code></pre>
@@ -88,7 +93,12 @@ end</code></pre>
 <p>A cell, then, holds its content and the propagators wired to it, and on every accepted fact it wakes them:</p>
 
 <pre><code>class Cell
-  create make(initial: Price_Range) do content := initial  neighbors := [] end
+  create
+    make(initial: Price_Range)
+    do
+      content := initial
+      neighbors := []
+    end
 feature
   content: Price_Range
   neighbors: Array[Propagator]
@@ -108,7 +118,7 @@ feature
   end
 end</code></pre>
 
-<p>The postcondition <code>never_widens</code> states the monotonicity in the type of a contract: a cell's knowledge can only get sharper. That guarantee is what makes a propagator network something you can reason about at all — without it, a cell could oscillate and the network might never settle. Propagators can also be <em>multi-directional</em>, because nothing in the model marks any of a propagator's cells as inputs: one relating a subtotal, a discount, and a total can be written to fire in whichever direction it has the inputs for — deriving the total from the first two, or bounding the discount once the total is known. And because propagators are stateless and only add information, running one in any direction, any number of times, is safe. There is no privileged input and output, only cells that know more or less.</p>
+<p>The postcondition <code>never_widens</code> states the monotonicity in the form of a contract: a cell's knowledge can only get sharper. That guarantee is what makes a propagator network something you can reason about at all — without it, a cell could oscillate and the network might never settle. Propagators can also be <em>multi-directional</em>, because nothing in the model marks any of a propagator's cells as inputs: one relating a subtotal, a discount, and a total can be written to fire in whichever direction it has the inputs for — deriving the total from the first two, or bounding the discount once the total is known. And because propagators are stateless and only add information, running one in any direction, any number of times, is safe. There is no privileged input and output, only cells that know more or less.</p>
 </section>
 
 <section id="the-quoting-network" class="level2" data-number="12.4">
@@ -118,14 +128,17 @@ end</code></pre>
 
 <pre><code>-- total = left + right, usable in any direction.
 class Sum inherit Propagator
-  create make(l: Cell, r: Cell, t: Cell)
-  do
-    left := l  right := r  total := t
-    -- wiring: this propagator is a neighbor of every cell it relates
-    l.neighbors.add(this)
-    r.neighbors.add(this)
-    t.neighbors.add(this)
-  end
+  create
+    make(l: Cell, r: Cell, t: Cell)
+    do
+      left := l
+      right := r
+      total := t
+      -- wiring: this propagator is a neighbor of every cell it relates
+      l.neighbors.add(this)
+      r.neighbors.add(this)
+      t.neighbors.add(this)
+    end
 feature
   left: Cell
   right: Cell

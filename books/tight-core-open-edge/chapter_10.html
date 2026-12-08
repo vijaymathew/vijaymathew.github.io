@@ -54,11 +54,19 @@ end</code></pre>
 
 <pre><code>class Base inherit Price_Expr
 feature
-  eval(order: Draft): Money do result := sum_of(order.items) end
+  eval(order: Draft): Money
+  do
+    result := sum_of(order.items)
+  end
 end
 
 class Percent_Off inherit Price_Expr
-  create make(pct: Integer, inner: Price_Expr) do percent := pct  base := inner end
+  create
+    make(pct: Integer, inner: Price_Expr)
+    do
+      percent := pct
+      base := inner
+    end
 feature
   percent: Integer
   base: Price_Expr
@@ -66,7 +74,8 @@ feature
   do
     result := base.eval(order).less_percent(percent)
   ensure
-    no_increase: result &lt;= base.eval(order)      -- a discount never raises the price
+    -- a discount never raises a price (off a negative one, it would)
+    no_increase: not base.eval(order).is_negative() implies result &lt;= base.eval(order)
   end
 invariant
   valid_percent: percent &gt;= 0 and percent &lt;= 100   -- checked from construction on
@@ -75,8 +84,13 @@ end</code></pre>
 <p>The conditional term is a <code>Spec[Draft]</code> — the very specification algebra of <a href="chapter_7.html" title="Chapter 7: Combinators: Building by Composition">Chapter 7</a>, asked of a draft instead of a placed order. The two small languages compose, one supplying the <em>questions</em> and the other the <em>prices</em>.</p>
 
 <pre><code>class When inherit Price_Expr
-  create make(s: Spec[Draft], t: Price_Expr, e: Price_Expr)
-  do condition := s  yes := t  no := e end
+  create
+    make(s: Spec[Draft], t: Price_Expr, e: Price_Expr)
+    do
+      condition := s
+      yes := t
+      no := e
+    end
 feature
   condition: Spec[Draft]
   yes: Price_Expr
@@ -93,7 +107,11 @@ end
 
 -- "Never below the order's floor" — the membrane invariant, as a term.
 class Floored inherit Price_Expr
-  create make(inner: Price_Expr) do base := inner end
+  create
+    make(inner: Price_Expr)
+    do
+      base := inner
+    end
 feature
   base: Price_Expr
   eval(order: Draft): Money
@@ -112,20 +130,20 @@ end</code></pre>
 <p>Now a rule of real complexity is written as one nested expression — and it reads, top to bottom, like the sentence a pricing manager would speak:</p>
 
 <pre><code>-- "10% off for loyalty members, otherwise full price — but never below the floor."
-let holiday_rule: Price_Expr :=
+let loyalty_rule: Price_Expr :=
   create Floored.make(
     create When.make(
       create Loyalty_Member,                        -- a Spec[Draft]
       create Percent_Off.make(10, create Base),
       create Base))
 
-let quote: Money := holiday_rule.eval(draft)</code></pre>
+let quote: Money := loyalty_rule.eval(draft)</code></pre>
 </section>
 
 <section id="rules-are-data" class="level2" data-number="10.3">
 <h2 class="anchored" data-anchor-id="rules-are-data"><span class="header-section-number">10.3</span> A Rule Is Now Data</h2>
 
-<p>The decisive gain is not that the rule is shorter. It is that <code>holiday_rule</code> is a <em>value</em> — a tree of ordinary objects — and not a compiled procedure. Everything you can do with data, you can now do with a pricing rule.</p>
+<p>The decisive gain is not that the rule is shorter. It is that <code>loyalty_rule</code> is a <em>value</em> — a tree of ordinary objects — and not a compiled procedure. Everything you can do with data, you can now do with a pricing rule.</p>
 
 <p>You can <em>store</em> it: serialize the tree to the database and load next quarter's promotions without a deploy. You can <em>inspect</em> it: walk the expression to show a manager, in plain words, exactly what a rule will do before it goes live. You can <em>transform</em> it: an optimizer that folds a <code>Percent_Off</code> of zero into its base, or a static check that flags a rule which could ever exceed a legal discount cap — both are just tree-walks over the same value. You can <em>generate</em> it: a rule-builder UI that emits <code>Price_Expr</code> trees, letting non-programmers author pricing that runs in the same engine as hand-written rules. A behavior locked inside a procedure can do none of this; a behavior expressed as data can do all of it. That is the whole reason to prefer a language over a pile of handlers.</p>
 
@@ -137,7 +155,7 @@ let quote: Money := holiday_rule.eval(draft)</code></pre>
 
 <p>A language is a wider opening than a table, and it lets in a new kind of author. Handlers were written by programmers; rules in a domain language are written by pricing managers or assembled by a UI. The values flowing through the interpreter are now, in the fullest sense, untrusted — and the type checker, which never saw the external ones at all, is more silent than ever. So the interpreter must carry its guarantees itself.</p>
 
-<p>It does so in two layers. Each term states its own contract: <code>Percent_Off</code>'s invariant keeps its percentage in range, and its <code>eval</code> ensures it never raises the price; <code>Floored</code> ensures its result respects the order's floor. The percentage is an invariant rather than a precondition on <code>eval</code> because it is a fact about the term, not something a caller of <code>eval</code> could arrange, and <code>Price_Expr</code>'s callers were promised no such condition (<a href="chapter_8.html#layers-and-contracts" title="Section 8.5: A Layer Must Keep the Base&#x27;s Promise">§8.5</a>). Because these contracts live on the terms themselves, they hold wherever the term came from, and however deeply it is nested. A malformed sentence in the language fails at the term that is malformed, named and located, rather than producing a quietly wrong price.</p>
+<p>It does so in two layers. Each term states its own contract: <code>Percent_Off</code>'s invariant keeps its percentage in range, and its <code>eval</code> ensures it never raises a price that is not already negative; <code>Floored</code> ensures its result respects the order's floor. The percentage is an invariant rather than a precondition on <code>eval</code> because it is a fact about the term, not something a caller of <code>eval</code> could arrange, and <code>Price_Expr</code>'s callers were promised no such condition (<a href="chapter_8.html#layers-and-contracts" title="Section 8.5: A Layer Must Keep the Base&#x27;s Promise">§8.5</a>). Because these contracts live on the terms themselves, they hold wherever the term came from, and however deeply it is nested. A malformed sentence in the language fails at the term that is malformed, named and located, rather than producing a quietly wrong price.</p>
 
 <p>And the whole interpreter sits behind the same membrane as everything on the open edge. Nothing in <code>eval</code> itself checks the price it hands back, and it does not need to. That price reaches the constrained core only by passing a membrane: the core's own <code>apply_quote</code> (<a href="chapter_2.html#contracts-as-membrane" title="Section 2.6: Contracts as the Membrane">§2.6</a>), or the engine's postconditions (<a href="chapter_9.html#contracts-take-over" title="Section 9.5: Contracts Take Over the Guarding">§9.5</a>) if the rule is installed as a handler behind the engine. Either way it must meet the core's terms. A term like <code>Floored</code> exists so that well-written rules respect the floor by construction, rather than by being rejected. The language is free to grow new words indefinitely; the core still accepts their output only on its stated terms. Openness in the vocabulary, constraint at the boundary — just one level up.</p>
 

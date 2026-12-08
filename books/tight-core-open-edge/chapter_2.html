@@ -40,7 +40,7 @@
 <li><strong><code>require</code></strong> — a <em>precondition</em>: what must be true for the caller to invoke this routine at all.</li>
 <li><strong><code>ensure</code></strong> — a <em>postcondition</em>: what the routine guarantees on exit, provided its precondition held.</li>
 <li><strong><code>invariant</code></strong> — a standing property of an object that holds before and after every one of its operations, or a property preserved across every turn of a loop.</li>
-<li><strong><code>variant</code></strong> — a quantity that strictly decreases toward a bound, used to prove that a loop or recursion terminates.</li>
+<li><strong><code>variant</code></strong> — a quantity that strictly decreases toward a bound on every turn of a loop, stating why the loop terminates.</li>
 </ul>
 
 <p>Here is an <code>Account</code> class that uses the first three. Read the contracts first and the body second, the same order in which they were designed.</p>
@@ -87,7 +87,7 @@ end</code></pre>
 <section id="precondition-as-specification" class="level2" data-number="2.2">
 <h2 class="anchored" data-anchor-id="precondition-as-specification"><span class="header-section-number">2.2</span> Preconditions — the Caller's Duty</h2>
 
-<p>Look again at <code>withdraw</code>. Its precondition says <code>amount &lt;= balance</code>. A defensive programmer would instead write the check <em>inside</em> the body — <code>if amount &gt; balance then return error</code> — and hand the caller a failure to inspect. The contract makes the opposite choice, which as we will see, is qualitatively different.</p>
+<p>Look again at <code>withdraw</code>. Its precondition says <code>amount &lt;= balance</code>. A defensive programmer would instead write the check <em>inside</em> the body — <code>if amount &gt; balance then return error</code> — and hand the caller a failure to inspect. The contract makes the opposite choice, which, as we will see, is qualitatively different.</p>
 
 <p>A precondition is a statement about <em>whose responsibility</em> a condition is. By writing <code>require sufficient_funds: amount &lt;= balance</code>, the routine declares: <em>establishing this is the caller's job, not mine.</em> Inside the body, the routine may then treat sufficiency as a fact. It does not re-check because the case is not its to handle. The contract has moved the obligation across the boundary and, in doing so, has made the body simpler and the caller's duty explicit.</p>
 
@@ -124,7 +124,7 @@ end</code></pre>
 
 <p>The fourth form addresses an issue the other three do not touch: <em>termination</em>. A loop can preserve every invariant and satisfy every postcondition and still never stop. A <strong>variant</strong> is a number that has a lower limit and must strictly decrease every time the loop runs. Since it keeps going down but can't go below that limit, it can't decrease forever — so the loop must end.</p>
 
-<pre><code>-- Sum a list of line totals. The variant proves the loop terminates.
+<pre><code>-- Sum a list of line totals. The variant says why the loop terminates.
 function sum_totals(items: Array[Money]): Money
 require
   not_empty: items.length &gt; 0
@@ -144,7 +144,7 @@ do
   end
 end</code></pre>
 
-<p>The variant here is <code>items.length - i</code>. It starts at the list's length, drops by one each turn as <code>i</code> rises, and cannot fall below zero because the loop stops when <code>i</code> reaches the length. Stating it forces you to write down <em>why</em> the loop ends — and, as with preconditions, most of the value arrives at the moment of writing. A loop whose variant you cannot write is a loop whose termination you do not actually understand.</p>
+<p>The variant here is <code>items.length - i</code>. It starts at the list's length, drops by one each turn as <code>i</code> rises, and cannot fall below zero because the loop stops when <code>i</code> reaches the length. Stating it forces you to write down <em>why</em> the loop ends — and, as with preconditions, most of the value arrives at the moment of writing. A loop whose variant you cannot write is a loop whose termination you do not actually understand. When contracts are checked, Nex also checks the variant on every turn: a variant that goes negative or fails to decrease is reported as a violation, so a loop that would have run forever fails instead, at the loop that broke its promise.</p>
 </section>
 
 <section id="contracts-as-membrane" class="level2" data-number="2.6">

@@ -73,7 +73,12 @@ end</code></pre>
 feature
   order: Placed
   effects: Array[Effect]
-  create make(o: Placed, fx: Array[Effect]) do order := o effects := fx end
+  create
+    make(o: Placed, fx: Array[Effect])
+    do
+      order := o
+      effects := fx
+    end
 end
 
 -- Pure: computes a decision and a to-do list. Touches nothing.
@@ -91,7 +96,7 @@ do
   end
 end</code></pre>
 
-<p>This <code>place</code> is pure again. Give it a draft and it returns the same placement every time; it can be tested by inspecting the returned effect list — <em>did it decide to charge the right amount? to email the right person?</em> — that's all we need to verify. The domain logic that makes these decision are now fully separate from the <em>doing</em>.</p>
+<p>This <code>place</code> is pure again. Give it a draft and it returns the same placement every time; it can be tested by inspecting the returned effect list — <em>did it decide to charge the right amount? to email the right person?</em> — that's all we need to verify. The domain logic that makes these decisions is now fully separate from the <em>doing</em>.</p>
 </section>
 
 <section id="the-shell" class="level2" data-number="6.3">
@@ -138,7 +143,7 @@ function place(d: Draft, now: Instant): Result[Placement, String]
 
 <p><strong>Domain failure</strong> is a legitimate outcome the business defines. Trying to place an empty order or a discount that exceeds the subtotal are both domain failures. These are expected, they are part of the model, and — as <a href="chapter_4.html" title="Chapter 4: Parse, Don&#x27;t Validate: Boundaries and Trust">Chapter 4</a> established — they belong in the types, as <code>Result</code> values the core returns. They are not errors in any exceptional sense; they are answers.</p>
 
-<p><strong>Effect failure</strong> is the world refusing to cooperate, in the form of a network time out or a "disk is full" notification. These are not domain outcomes and have no place in domain types — a payment gateway being unreachable says nothing about whether the order was valid. They arise only in the shell, where effects run, and are handled there, with the shell's own tools like retries, timeouts, circuit breakers, and compensating actions. Keeping them out of the core keeps the domain's <code>Result</code> vocabulary about the <em>domain</em>, not about the reliability of infrastructure.</p>
+<p><strong>Effect failure</strong> is the world refusing to cooperate, in the form of a network timeout or a "disk is full" notification. These are not domain outcomes and have no place in domain types — a payment gateway being unreachable says nothing about whether the order was valid. They arise only in the shell, where effects run, and are handled there, with the shell's own tools like retries, timeouts, circuit breakers, and compensating actions. Keeping them out of the core keeps the domain's <code>Result</code> vocabulary about the <em>domain</em>, not about the reliability of infrastructure.</p>
 
 <p>The line between them is one of the more clarifying distinctions in system design. When you find an <code>Err("database unavailable")</code> flowing through domain code, something has crossed the membrane that should not have — an effect failure wearing a domain failure's clothes. The fix is to push it back out to the shell.</p>
 </section>
@@ -146,7 +151,7 @@ function place(d: Draft, now: Instant): Result[Placement, String]
 <section id="purity-as-constraint" class="level2" data-number="6.6">
 <h2 class="anchored" data-anchor-id="purity-as-constraint"><span class="header-section-number">6.6</span> Purity Is the Last Constraint</h2>
 
-<p>It is worth seeing this chapter as the completion of <a href="index.html#part-ii" title="Part II: Constraining the Core">Part II</a> rather than a separate concern. Making illegal states unrepresentable (<a href="chapter_3.html" title="Chapter 3: Making Illegal States Unrepresentable">Chapter 3</a>), parsing at the boundary (<a href="chapter_4.html" title="Chapter 4: Parse, Don&#x27;t Validate: Boundaries and Trust">Chapter 4</a>), and modelling workflows as total functions (<a href="chapter_5.html" title="Chapter 5: Workflows as Transformations">Chapter 5</a>) all assumed a pure core. This chapter makes that assumption safe to rely on by naming what threatens it and pushing each threat out to the system's edge. Purity is significant here: every other constraint in this book holds only because it does. Reliable invariants,  testable transitions, all require that the core be a function of its inputs, and that is precisely what keeping effects at the edge accomplishes.</p>
+<p>It is worth seeing this chapter as the completion of <a href="index.html#part-ii" title="Part II: Constraining the Core">Part II</a> rather than a separate concern. Making illegal states unrepresentable (<a href="chapter_3.html" title="Chapter 3: Making Illegal States Unrepresentable">Chapter 3</a>), parsing at the boundary (<a href="chapter_4.html" title="Chapter 4: Parse, Don&#x27;t Validate: Boundaries and Trust">Chapter 4</a>), and modelling workflows as total functions (<a href="chapter_5.html" title="Chapter 5: Workflows as Transformations">Chapter 5</a>) all assumed a pure core. This chapter makes that assumption safe to rely on by naming what threatens it and pushing each threat out to the system's edge. Purity is significant here because so much of the rest depends on it. Testable transitions, deterministic workflows, and postconditions about what a step changed all require that the core be a function of its inputs, and that is precisely what keeping effects at the edge accomplishes.</p>
 
 <p>With that, the core is as constrained as we can make it: correct by construction and pure enough to reason about. Part II is done. But a constrained core is only half a system, and a lonely one — a pile of trustworthy parts is not yet a working whole. The next question is how to <em>assemble</em> those parts: how to compose trustworthy pieces into larger behaviour without rewiring them, and how to add capability without editing what already works. That is <a href="index.html#part-iii" title="Part III: Composing Behavior">Part III</a>, and it is the bridge from constraint toward the flexibility we spend the second half reaching.</p>
 </section>

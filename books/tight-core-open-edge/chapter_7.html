@@ -61,7 +61,12 @@ end</code></pre>
 <p>The combining forms are themselves specifications, each holding sub-specifications and delegating to them. This is where closure lives: <code>Both[T]</code> takes two <code>Spec[T]</code> and <em>is</em> a <code>Spec[T]</code>.</p>
 
 <pre><code>class Both[T] inherit Spec[T]
-  create make(a: Spec[T], b: Spec[T]) do left := a  right := b end
+  create
+    make(a: Spec[T], b: Spec[T])
+    do
+      left := a
+      right := b
+    end
 feature
   left: Spec[T]
   right: Spec[T]
@@ -72,7 +77,12 @@ feature
 end
 
 class Either[T] inherit Spec[T]
-  create make(a: Spec[T], b: Spec[T]) do left := a  right := b end
+  create
+    make(a: Spec[T], b: Spec[T])
+    do
+      left := a
+      right := b
+    end
 feature
   left: Spec[T]
   right: Spec[T]
@@ -83,7 +93,11 @@ feature
 end
 
 class Negate[T] inherit Spec[T]
-  create make(s: Spec[T]) do inner := s end
+  create
+    make(s: Spec[T])
+    do
+      inner := s
+    end
 feature
   inner: Spec[T]
   holds(item: T): Boolean
@@ -95,15 +109,25 @@ end</code></pre>
 <p>Then the primitives — the atoms specific to the domain, each a plain condition on a <code>Placed</code> order:</p>
 
 <pre><code>class Over_Amount inherit Spec[Placed]
-  create make(m: Money) do threshold := m end
+  create
+    make(m: Money)
+    do
+      threshold := m
+    end
 feature
   threshold: Money
-  holds(item: Placed): Boolean do result := item.total >= threshold end
+  holds(item: Placed): Boolean
+  do
+    result := item.total >= threshold
+  end
 end
 
 class Domestic inherit Spec[Placed]
 feature
-  holds(item: Placed): Boolean do result := item.ships_domestically end
+  holds(item: Placed): Boolean
+  do
+    result := item.ships_domestically
+  end
 end</code></pre>
 
 <p>Now the combinations. "Domestic orders over the free-shipping floor" is not a new function to write — it is an expression in the algebra, assembled from parts that already exist:</p>
@@ -118,7 +142,7 @@ if free_shipping.holds(order) then
   -- waive the shipping fee
 end</code></pre>
 
-<p>And because every combining form returns a <code>Spec[Placed]</code>, the result nests without limit: <code>Either</code> the free-shipping spec <code>Or</code> a loyalty spec, <code>and</code> <code>Negate</code> a reseller spec — an arbitrarily deep condition built entirely from the same three combinators and a handful of primitives. No new machinery per combination; the algebra was the machinery.</p>
+<p>And because every combining form returns a <code>Spec[Placed]</code>, the result nests without limit: an <code>Either</code> of the free-shipping spec and a loyalty spec, joined by <code>Both</code> to the <code>Negate</code> of a reseller spec — an arbitrarily deep condition built entirely from the same three combinators and a handful of primitives. No new machinery per combination; the algebra was the machinery.</p>
 </section>
 
 <section id="why-closure" class="level2" data-number="7.3">
@@ -150,7 +174,7 @@ end</code></pre>
 
 <p>The first is <em>new compositions</em>, which we have already seen: assemble existing primitives and combinators into new expressions. The second is <em>new primitives</em>: because <code>Spec[T]</code> is a <code>deferred</code> interface and pointedly <em>not</em> sealed, anyone can add a new atom — for example, a <code>First_Time_Buyer</code> spec, or a <code>Contains_Restricted_Item</code> spec — simply by writing another class that implements <code>holds</code>. The existing combinators combine it immediately, because they were written against the interface, not against any particular primitive. No enumeration to update, no <code>match</code> to extend; the new primitive snaps into the same sockets as the old ones.</p>
 
-<p>This is the moment to notice a deliberate contrast with <a href="index.html#part-ii" title="Part II: Constraining the Core">Part II</a>. There, sealing a type was a virtue: a closed set of <code>Order</code> states let the compiler prove exhaustive handling. Here, <em>leaving</em> the <code>Spec</code> interface open is the virtue: an open set of primitives lets the vocabulary grow without edits. The difference is not a contradiction, but an advantage. You <em>seal</em> what must be reasoned about completely (the core's states); you <em>leave open</em> what must grow (the edge's vocabulary). Combinators are the first place we choose openness on purpose — and, crucially, we pay nothing for it in type safety. Every spec, primitive or compound, is a fully-typed <code>Spec[T]</code>; the compiler still checks every use. This is why combinators are the bridge: they are additive and open like the flexibility tradition, yet closed and checked like the constraint tradition.</p>
+<p>This is the moment to notice a deliberate contrast with <a href="index.html#part-ii" title="Part II: Constraining the Core">Part II</a>. There, sealing a type was a virtue: a closed set of <code>Order</code> states let the compiler prove exhaustive handling. Here, <em>leaving</em> the <code>Spec</code> interface open is the virtue: an open set of primitives lets the vocabulary grow without edits. This is not a contradiction; each choice is right in its place. You <em>seal</em> what must be reasoned about completely (the core's states); you <em>leave open</em> what must grow (the edge's vocabulary). Combinators are the first place we choose openness on purpose — and, crucially, we pay nothing for it in type safety. Every spec, primitive or compound, is a fully-typed <code>Spec[T]</code>; the compiler still checks every use. This is why combinators are the bridge: they are additive and open like the flexibility tradition, yet closed and checked like the constraint tradition.</p>
 </section>
 
 <section id="combinators-and-contracts" class="level2" data-number="7.5">
@@ -158,7 +182,7 @@ end</code></pre>
 
 <p>Closure guarantees that combinations <em>type-check</em>. It does not guarantee that they <em>mean</em> anything sensible. A combinator algebra can be well-typed and still assembled into nonsense, like a discount combinator nested so that it produces a negative price, or a retry combinator composed to loop forever. The type <code>Spec[T]</code> promises a boolean answer; it does not promise the answer is reasonable, and for richer combinator types the gap is wider.</p>
 
-<p>Time for our life-saving handoff! Where a combinator carries an obligation the type cannot express, the obligation belongs in a contract on the interface: a postcondition every combining form must preserve, so that composing well-behaved parts yields a well-behaved whole. We will need this in earnest in <a href="index.html#part-iv" title="Part IV: Opening the Frontier">Part IV</a>, when the combinators produce prices and the results flow back to the constrained core across the membrane. For a predicate algebra the risk is mild; for a value-producing one it is the crux, and contracts are what keep an open algebra correct.</p>
+<p>This is where the contract takes over. Where a combinator carries an obligation the type cannot express, the obligation belongs in a contract on the interface: a postcondition every combining form must preserve, so that composing well-behaved parts yields a well-behaved whole. We will need this in earnest in <a href="index.html#part-iv" title="Part IV: Opening the Frontier">Part IV</a>, when the combinators produce prices and the results flow back to the constrained core across the membrane. For a predicate algebra the risk is mild; for a value-producing one it is the crux, and contracts are what keep an open algebra correct.</p>
 </section>
 
 <section id="the-bridge" class="level2" data-number="7.6">

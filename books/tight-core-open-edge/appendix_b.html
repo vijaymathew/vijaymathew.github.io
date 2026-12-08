@@ -63,12 +63,21 @@
 declare type Quantity = Integer where n: n &gt; 0
 
 class Line_Item
-  create make(s: Sku, q: Quantity, unit: Money) do sku := s  quantity := q  unit_price := unit end
+  create
+    make(s: Sku, q: Quantity, unit: Money)
+    do
+      sku := s
+      quantity := q
+      unit_price := unit
+    end
 feature
   sku: Sku
   quantity: Quantity
   unit_price: Money
-  subtotal(): Money do result := unit_price.times(quantity) end
+  subtotal(): Money
+  do
+    result := unit_price.times(quantity)
+  end
 end
 
 function sum_of(items: Array[Line_Item]): Money
@@ -82,17 +91,27 @@ do
 end
 
 sealed deferred class Order
-  create init(xs: Array[Line_Item]) do items := xs end
+  create
+    init(xs: Array[Line_Item])
+    do
+      items := xs
+    end
 feature
   items: Array[Line_Item]     -- the one field every state shares
 end
 
 class Draft
   inherit Order
-  create make(xs: Array[Line_Item], ccy: String, floor: Money,
-  email: Email_Address, dest: String)
-  do Order.init(xs)  currency := ccy  floor_price := floor
-  customer_email := email  zone := dest end
+  create
+    make(xs: Array[Line_Item], ccy: String, floor: Money,
+         email: Email_Address, dest: String)
+    do
+      Order.init(xs)
+      currency := ccy
+      floor_price := floor
+      customer_email := email
+      zone := dest
+    end
 feature
   currency: String
   floor_price: Money
@@ -102,9 +121,16 @@ end
 
 class Placed
   inherit Order
-  create make(xs: Array[Line_Item], t: Money, email: Email_Address, dest: String)
-  require not_empty: xs.length &gt; 0
-  do Order.init(xs)  total := t  customer_email := email  zone := dest end
+  create
+    make(xs: Array[Line_Item], t: Money, email: Email_Address, dest: String)
+    require
+      not_empty: xs.length &gt; 0
+    do
+      Order.init(xs)
+      total := t
+      customer_email := email
+      zone := dest
+    end
 feature
   total: Money
   customer_email: Email_Address
@@ -116,9 +142,14 @@ end
 
 class Shipped
   inherit Order
-  create make(xs: Array[Line_Item], t: Tracking_Id)
-  require not_empty: xs.length &gt; 0
-  do Order.init(xs)  tracking := t end
+  create
+    make(xs: Array[Line_Item], t: Tracking_Id)
+    require
+      not_empty: xs.length &gt; 0
+    do
+      Order.init(xs)
+      tracking := t
+    end
 feature
   tracking: Tracking_Id
 end
@@ -154,10 +185,17 @@ deferred class Spec[T]
 end
 
 class Over_Amount inherit Spec[Draft]
-  create make(m: Money) do threshold := m end
+  create
+    make(m: Money)
+    do
+      threshold := m
+    end
 feature
   threshold: Money
-  holds(d: Draft): Boolean do result := sum_of(d.items) &gt;= threshold end
+  holds(d: Draft): Boolean
+  do
+    result := sum_of(d.items) &gt;= threshold
+  end
 end
 
 -- Pricing expressions: an open language, evaluated to a Money (Chapter 10).
@@ -170,21 +208,33 @@ class Base inherit Price_Expr
 end
 
 class Percent_Off inherit Price_Expr
-  create make(pct: Integer, inner: Price_Expr) do percent := pct  base := inner end
+  create
+    make(pct: Integer, inner: Price_Expr)
+    do
+      percent := pct
+      base := inner
+    end
 feature
   percent: Integer
   base: Price_Expr
   eval(d: Draft): Money
-  do result := base.eval(d).less_percent(percent)
-  ensure no_increase: result &lt;= base.eval(d)
+  do
+    result := base.eval(d).less_percent(percent)
+  ensure
+    no_increase: not base.eval(d).is_negative() implies result &lt;= base.eval(d)
   end
 invariant
   valid_percent: percent &gt;= 0 and percent &lt;= 100
 end
 
 class When inherit Price_Expr
-  create make(s: Spec[Draft], t: Price_Expr, e: Price_Expr)
-  do condition := s  yes := t  no := e end
+  create
+    make(s: Spec[Draft], t: Price_Expr, e: Price_Expr)
+    do
+      condition := s
+      yes := t
+      no := e
+    end
 feature
   condition: Spec[Draft]
   yes: Price_Expr
@@ -197,14 +247,19 @@ feature
 end
 
 class Floored inherit Price_Expr
-  create make(inner: Price_Expr) do base := inner end
+  create
+    make(inner: Price_Expr)
+    do
+      base := inner
+    end
 feature
   base: Price_Expr
   eval(d: Draft): Money
   do
     let p: Money := base.eval(d)
     if p &lt; d.floor_price then result := d.floor_price else result := p end
-    ensure respects_floor: result &gt;= d.floor_price
+  ensure
+    respects_floor: result &gt;= d.floor_price
   end
 end</code></pre>
 </section>
@@ -244,7 +299,12 @@ class Placement
 feature
   order: Placed
   effects: Array[Effect]
-  create make(o: Placed, fx: Array[Effect]) do order := o  effects := fx end
+  create
+    make(o: Placed, fx: Array[Effect])
+    do
+      order := o
+      effects := fx
+    end
 end</code></pre>
 </section>
 
@@ -260,12 +320,19 @@ end</code></pre>
 end
 
 class Substitution
-  create make() do bindings := {} end
+  create
+    make()
+    do
+      bindings := {}
+    end
 feature
   bindings: Map[String, Term]
 
   bind(vname: String, t: Term): Substitution
-  do bindings.put(vname, t)  result := this end
+  do
+    bindings.put(vname, t)
+    result := this
+  end
 
   resolve(t: Term): Term
   do
@@ -349,7 +416,9 @@ end
 
 -- A domain guardrail on a committed solution (a real one checks stock and deadline).
 function satisfies_constraints(s: Substitution): Boolean
-  do result := s.bindings.contains_key("Warehouse") end
+do
+  result := s.bindings.contains_key("Warehouse")
+end
 
 -- route's postcondition: a committed answer satisfies the domain.
 function is_admissible(r: Result[Substitution, String]): Boolean
