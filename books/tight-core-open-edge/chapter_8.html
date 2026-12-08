@@ -34,7 +34,7 @@
 <section id="one-interface-many-strata" class="level2" data-number="8.1">
 <h2 class="anchored" data-anchor-id="one-interface-many-strata"><span class="header-section-number">8.1</span> One Interface, Many Strata</h2>
 
-<p>Return to the order workflow. The pure decision (<a href="chapter_5.html" title="Chapter 5: Workflows as Transformations">Chapter 5</a>) and its effects (<a href="chapter_6.html" title="Chapter 6: Effects at the Edges, Purity at the Core">Chapter 6</a>) are the base behavior; call the thing that runs an order placement a <code>Handler</code>. Around that base we will want cross-cutting concerns like logging and metrics that have nothing to do with the domain and everything to do with operating it. The layering move is to give every one of them, base and concern alike, the <em>same</em> interface:</p>
+<p>Return to the order workflow. The pure decision (<a href="chapter_5.html" title="Chapter 5: Workflows as Transformations">Chapter 5</a>) and its effects (<a href="chapter_6.html" title="Chapter 6: Effects at the Edges, Purity at the Core">Chapter 6</a>) are the base behavior; call the thing that runs an order placement a <code>Handler</code>. A handler belongs to the shell of Chapter 6: it calls the pure core and hands back what the core decided, so the layers around it are free to touch the world — to write a log line or record a metric — without any of that reaching the core. Around that base we will want cross-cutting concerns like logging and metrics that have nothing to do with the domain and everything to do with operating it. The layering move is to give every one of them, base and concern alike, the <em>same</em> interface:</p>
 
 <pre><code>-- Every stratum, from the core to the outermost concern, is a Handler.
 deferred class Handler
@@ -47,7 +47,7 @@ class Core_Handler inherit Handler
 feature
   handle(d: Draft): Result[Placement, String]
   do
-    result := place(d)          -- the pure transition from Chapter 5
+    result := place(d)          -- the pure transition from Chapter 6
   end
 end</code></pre>
 
@@ -102,7 +102,7 @@ let outcome: Result[Placement, String] := pipeline.handle(draft)</code></pre>
 
 <p>From the caller's side, <code>pipeline</code> is just a <code>Handler</code> — the same type as the bare <code>Core_Handler</code>. The caller cannot tell, and need not care, whether it contains one layer or ten; it calls <code>handle</code> and gets a <code>Result[Placement, String]</code>. That is the sense in which layering stays closed: however tall the stack, the outside sees a single value of the interface type, fully checked by the compiler.</p>
 
-<p>Structurally, each stratum is a <em>decorator</em>, in the sense of the <em>Design Patterns</em> catalogue. In spirit it is close to the <em>layering</em> of Hanson and Sussman's <em>Software Design for Flexibility</em>, where extra layers ride on a base computation without changing it. Either way, each stratum is a <em>complete</em> version of the behavior. Peel off the logging layer and the metrics-wrapped core is still a working <code>Handler</code>. Peel off metrics too and the bare core still works. A layer refines what is beneath it without being necessary to it, so you can run any suffix of the stack and get a coherent system — which is precisely what makes the strata independently testable: wrap a stub <code>Handler</code> to test a layer in isolation, or run the core alone to test the domain without any of the operational dressing.</p>
+<p>Structurally, each stratum is a <em>decorator</em>, in the sense of the <em>Design Patterns</em> catalogue. Hanson and Sussman's <em>Software Design for Flexibility</em> uses <em>layering</em> in a related sense, where extra layers such as units or provenance ride alongside a base computation without changing it. Here, each stratum is a <em>complete</em> version of the behavior. Peel off the logging layer and the metrics-wrapped core is still a working <code>Handler</code>. Peel off metrics too and the bare core still works. A layer refines what is beneath it without being necessary to it, so you can run any suffix of the stack and get a coherent system — which is precisely what makes the strata independently testable: wrap a stub <code>Handler</code> to test a layer in isolation, or run the core alone to test the domain without any of the operational dressing.</p>
 </section>
 
 <section id="additive-and-ordered" class="level2" data-number="8.4">

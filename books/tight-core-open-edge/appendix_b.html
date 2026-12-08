@@ -299,11 +299,13 @@ class Placement
 feature
   order: Placed
   effects: Array[Effect]
+  placed_at: Instant         -- the shell's clock reading, passed in (Ch 6)
   create
-    make(o: Placed, fx: Array[Effect])
+    make(o: Placed, fx: Array[Effect], at: Instant)
     do
       order := o
       effects := fx
+      placed_at := at
     end
 end</code></pre>
 </section>
@@ -414,17 +416,29 @@ do
   result := create Compound.make("route", args)
 end
 
--- A domain guardrail on a committed solution (a real one checks stock and deadline).
-function satisfies_constraints(s: Substitution): Boolean
+-- A domain guardrail on a committed solution (a real one checks stock and deadline):
+-- does the query's warehouse, route(zone, warehouse, carrier, cost), now name one?
+function satisfies_constraints(query: Term, s: Substitution): Boolean
 do
-  result := s.bindings.contains_key("Warehouse")
+  result := false
+  match query of
+    Compound as c then
+      if c.args.length &gt;= 2 then
+        match s.resolve(c.args.get(1)) of
+          Atom then result := true
+          else result := false
+        end
+      end
+    else
+      result := false
+  end
 end
 
 -- route's postcondition: a committed answer satisfies the domain.
-function is_admissible(r: Result[Substitution, String]): Boolean
+function is_admissible(query: Term, r: Result[Substitution, String]): Boolean
 do
   match r of
-    Ok as ok then result := satisfies_constraints(ok.value)
+    Ok as ok then result := satisfies_constraints(query, ok.value)
     Err then result := true
   end
 end
@@ -453,7 +467,7 @@ do
   do
     match unify(query, routes.get(i), create Substitution.make()) of
       Ok as s then
-        if satisfies_constraints(s.value) then
+        if satisfies_constraints(query, s.value) then
           result := create Ok[Substitution, String].make(s.value)
           found := true
         end
@@ -463,7 +477,7 @@ do
     i := i + 1
   end
 ensure
-  satisfies_domain: is_admissible(result)
+  satisfies_domain: is_admissible(query, result)
 end</code></pre>
 </section>
 
@@ -505,7 +519,7 @@ do
         fx.add(create Reserve_Stock.make(warehouse_of(sol.value), placed.items))
         fx.add(create Send_Confirmation.make(placed.customer_email))
         fx.add(create Record_Order.make(placed))
-        result := create Ok[Placement, String].make(create Placement.make(placed, fx))
+        result := create Ok[Placement, String].make(create Placement.make(placed, fx, now))
       end
   end
 end</code></pre>
@@ -578,7 +592,7 @@ let outcome: Result[Placed, String] :=
   handle_request(incoming, rule, routes, now,
                  gateway, mailer, store, warehouse)</code></pre>
 
-<p>That is the whole system: a core the compiler proves correct, an edge that grows by adding data, and a single contract holding the two apart and together. Constraint and flexibility, one codebase, no contradiction.</p>
+<p>That is the whole system: a core its types and contracts keep correct, an edge that grows by adding data, and a single contract holding the two apart and together. Constraint and flexibility, one codebase, no contradiction.</p>
 </section>
 
 </article>

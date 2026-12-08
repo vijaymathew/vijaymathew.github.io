@@ -109,19 +109,24 @@ end</code></pre>
 <section id="parsers-compose" class="level2" data-number="4.5">
 <h2 class="anchored" data-anchor-id="parsers-compose"><span class="header-section-number">4.5</span> Parsers Compose</h2>
 
-<p>Real world data is structured. For example, a line item is a SKU <em>and</em> a quantity, and an order is a list of line items. Parsers must combine to reflect the structure of data. The rule of composition is that a compound parse succeeds only if every part succeeds, and reports the first failure otherwise. Done by hand, sequencing two parsers means matching the first result, and on its failure branch building a fresh <code>Err</code> to carry the reason up — the same rewrapping at every level. The standard library function <code>result_map</code> transforms the success value and leaves any failure untouched:</p>
+<p>Real world data is structured. For example, a line item is a SKU <em>and</em> a quantity (with a unit price from the catalog, already a trusted <code>Money</code>), and an order is a list of line items. Parsers must combine to reflect the structure of data. The rule of composition is that a compound parse succeeds only if every part succeeds, and reports the first failure otherwise. Done by hand, sequencing two parsers means matching the first result, and on its failure branch building a fresh <code>Err</code> to carry the reason up — the same rewrapping at every level. The standard library function <code>result_map</code> transforms the success value and leaves any failure untouched, and <code>result_and_then</code> chains a step that can itself fail. Here <code>parse_sku</code> is a parser like <code>parse_quantity</code>, turning a raw string into a <code>Sku</code>:</p>
 
-<pre><code>function parse_line_item(raw_sku: String, raw_qty: Integer): Result[Line_Item, String]
+<pre><code>function parse_line_item(raw_sku: String, raw_qty: Integer,
+                         unit: Money): Result[Line_Item, String]
 do
-  -- on success, build the Line_Item; any Err flows straight through
-  result := result_map(
-    parse_quantity(raw_qty),
-    fn (q: Quantity): Line_Item do
-      result := create Line_Item.make(raw_sku, q)
+  -- each field is parsed in turn; the first Err flows straight through
+  result := result_and_then(
+    parse_sku(raw_sku),
+    fn (s: Sku): Result[Line_Item, String] do
+      result := result_map(
+        parse_quantity(raw_qty),
+        fn (q: Quantity): Line_Item do
+          result := create Line_Item.make(s, q, unit)
+        end)
     end)
 end</code></pre>
 
-<p>There's no need to write the failure branch. Because the error lives in its own type parameter, the <code>Err</code> from <code>parse_quantity</code> is already a <code>Result[Line_Item, String]</code>'s kind of failure — the same <code>String</code> channel — so <code>result_map</code> carries the same error up for you. Inside, it re-wraps that error in an <code>Err</code> of the new result type, but the error value itself is untouched, and none of that is code you write. When the next step can <em>itself</em> fail, reach for <code>result_and_then</code>, whose function returns a <code>Result</code> and which short-circuits on the first <code>Err</code>; and when a lower layer's error type differs from the caller's, <code>result_map_err</code> translates the one channel into the other. These three — map the value, chain a fallible step, translate the error — collapse the hand-written match-and-rewrap to a single expression.</p>
+<p>There's no need to write the failure branch. Because the error lives in its own type parameter, an <code>Err</code> from <code>parse_sku</code> or <code>parse_quantity</code> is already a <code>Result[Line_Item, String]</code>'s kind of failure — the same <code>String</code> channel — so <code>result_and_then</code> and <code>result_map</code> carry the same error up for you. Inside, each re-wraps that error in an <code>Err</code> of the new result type, but the error value itself is untouched, and none of that is code you write. When the next step can <em>itself</em> fail, as parsing the quantity can after the SKU has parsed, reach for <code>result_and_then</code>, whose function returns a <code>Result</code> and which short-circuits on the first <code>Err</code>; and when a lower layer's error type differs from the caller's, <code>result_map_err</code> translates the one channel into the other. These three — map the value, chain a fallible step, translate the error — collapse the hand-written match-and-rewrap to a single expression.</p>
 
 <p>Each parser converts one loose input into one precise value or failure reason; combining them yields a parser for the whole record with the same type. Assemble line-item parsers the same way and you get <code>parse_order</code>, whose success case is a value the constrained core will accept without a second look — because by the time it exists, every constituent check has already been done. This is the pipeline the next chapter builds on: once the boundary hands the core a trustworthy value, the domain logic is just a sequence of total functions over precise types.</p>
 

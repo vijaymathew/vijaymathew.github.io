@@ -57,7 +57,7 @@
    │   shell   │   charge · reserve · confirm · record
    └───────────┘</pre>
 
-<p>The two disciplines are visible as regions. The core is a sealed world of precise types and total functions where the compiler carries the proof. The edge is an open world of tables, languages, networks, and search where new rules and routes arrive without editing anything. They never touch directly. Between them sits a single narrow band — the membrane — and everything the open edge produces enters the closed core only by passing through it. That band is one routine, and it is where everything else here is leaning.</p>
+<p>The two disciplines are visible as regions. The core is a sealed world of precise types and total functions where types and contracts carry the proof. The edge is an open world of tables, languages, networks, and search where new rules and routes arrive without editing anything. They never touch directly. Between them sits a single narrow band — the membrane — and everything the open edge produces enters the closed core only by passing through it. That band is one routine, and it is where everything else here is leaning.</p>
 </section>
 
 <section id="core-and-edge" class="level2" data-number="15.2">
@@ -67,7 +67,7 @@
 
 <p>The edge we built in Parts <a href="index.html#part-iv" title="Part IV: Opening the Frontier">IV</a> and <a href="index.html#part-v" title="Part V: Flexibility Under Partial Information">V</a>. Pricing is a table of handlers and a small language of rules-as-data, open to any new promotion (Chapters <a href="chapter_9.html" title="Chapter 9: Generic Operations: Extending Without Editing">9</a>–<a href="chapter_10.html" title="Chapter 10: Languages for the Domain">10</a>); a quote can converge from many partial sources through a propagator network (<a href="chapter_12.html" title="Chapter 12: Propagators: Computing with Partial Knowledge">Chapter 12</a>); fulfillment finds a warehouse and carrier by unifying the order against an open set of route patterns and searching (<a href="chapter_13.html" title="Chapter 13: Unification and Search">Chapter 13</a>). No part of this is sealed, and none of it can be, because the edge exists to grow in directions no one has enumerated.</p>
 
-<p>One important reconciliation belongs here. In Chapter 3, a placed order's invariant was simple — its total equalled the sum of its lines — because the core had not yet met a price computed anywhere else. (The <code>apply_quote</code> of <a href="chapter_2.html#contracts-as-membrane" title="Section 2.6: Contracts as the Membrane">§2.6</a> previewed the membrane before the core it guards had been built, and Chapter 3 flagged the clause as temporary.) Now that the open edge computes discounted quotes, that clause gives way to the membrane: a placed order's total is a quote the core <em>admitted</em>. The membrane checks what needs the draft to check — the right currency, and not below the floor — on the way in, and <code>Placed</code>'s own invariant keeps what an order can check about itself: at least one line and a non-negative total. The simplification was a scaffold; the implementation replaces it with the real thing. The core is still sealed; it now states what a legitimate price is, rather than assuming there is only one.</p>
+<p>One important reconciliation belongs here. In Chapter 3, a placed order's invariant was simple — its total equalled the sum of its lines — because the core had not yet met a price computed anywhere else. (Chapter 3 flagged the clause as temporary, since the <code>admit_quote</code> of <a href="chapter_2.html#contracts-as-membrane" title="Section 2.6: Contracts as the Membrane">§2.6</a> already admitted totals computed elsewhere.) Now that the open edge computes discounted quotes, that clause gives way to the membrane: a placed order's total is a quote the core <em>admitted</em>. The membrane checks what needs the draft to check — the right currency, and not below the floor — on the way in, and <code>Placed</code>'s own invariant keeps what an order can check about itself: at least one line and a non-negative total. The simplification was a scaffold; the implementation replaces it with the real thing. The core is still sealed; it now states what a legitimate price is, rather than assuming there is only one.</p>
 </section>
 
 <section id="the-membrane-concrete" class="level2" data-number="15.3">
@@ -91,6 +91,8 @@ do
 end</code></pre>
 
 <p>Read what this one function does for the system. On its <em>open</em> side, anything at all may have produced <code>quote</code> — a percentage rule, a loyalty tier, a propagator network settling three services' worth of partial knowledge, or a promotion invented next quarter by someone who never saw this code. On its <em>closed</em> side, a <code>Placed</code> emerges that the core's invariants fully trust. The transformation from "some number the edge computed" to "a price the core believes" happens here and nowhere else. Delete every pricing rule and write new ones; this routine does not change. That is what a membrane is: the fixed contract that lets both sides vary independently.</p>
+
+<p>Notice how the terms are stated. The sketch of this routine in <a href="chapter_2.html#contracts-as-membrane" title="Section 2.6: Contracts as the Membrane">§2.6</a> demanded all three as preconditions. Here only the currency is a <code>require</code>: a quote in the wrong currency means the pricing edge was wired to the wrong order, a programming error no caller should commit. A quote that is negative or below the floor is different. It comes from a rule the caller cannot vet, so it is an ordinary domain outcome (<a href="chapter_6.html" title="Chapter 6: Effects at the Edges, Purity at the Core">Chapter 6</a>), and the membrane reports it as an <code>Err</code> rather than demanding that every caller check first. The terms are the same three; what changed is who answers for each.</p>
 </section>
 
 <section id="one-order" class="level2" data-number="15.4">
@@ -121,7 +123,7 @@ end
 function plan_fulfillment(placed: Placed, routes: Array[Term],
                           now: Instant): Result[Placement, String]
 do
-  match route(order_term(placed), routes) of          -- 4a. routing by search (Ch 13)
+  match route(routing_query(placed), routes) of          -- 4a. routing by search (Ch 13)
     Err as e then
       result := create Err[Placement, String].make("unfulfillable: " + e.error)
     Ok as sol then
@@ -131,7 +133,8 @@ do
         fx.add(create Reserve_Stock.make(warehouse_of(sol.value), placed.items))
         fx.add(create Send_Confirmation.make(placed.customer_email))
         fx.add(create Record_Order.make(placed))
-        result := create Ok[Placement, String].make(create Placement.make(placed, fx))
+        -- stamped with the clock reading the shell passed in (Ch 6)
+        result := create Ok[Placement, String].make(create Placement.make(placed, fx, now))
       end
   end
 end</code></pre>
@@ -154,7 +157,7 @@ end</code></pre>
 <section id="last-word" class="level2" data-number="15.6">
 <h2 class="anchored" data-anchor-id="last-word"><span class="header-section-number">15.6</span> The Last Word</h2>
 
-<p>Software gets hard two ways: you model it wrong, or you build it so you cannot change it. Everything we have done here has been a single answer to both at once. Fight the first with constraint, where the domain is knowable — make the illegal unrepresentable, parse at the boundary, keep the core pure, let the compiler carry the proof. Fight the second with flexibility, where the domain must grow — open the vocabulary, make rules into data, let the network settle and the search run. And wherever the two regions meet, put a contract, so the tightened core can accept work from the opened edge without either becoming the other.</p>
+<p>Software gets hard two ways: you model it wrong, or you build it so you cannot change it. Everything we have done here has been a single answer to both at once. Fight the first with constraint, where the domain is knowable — make the illegal unrepresentable, parse at the boundary, keep the core pure, let types and contracts carry the proof. Fight the second with flexibility, where the domain must grow — open the vocabulary, make rules into data, let the network settle and the search run. And wherever the two regions meet, put a contract, so the tightened core can accept work from the opened edge without either becoming the other.</p>
 
 <p>You will not always draw the line in the same place; the signs shift, the business changes, and a boundary that wanted sealing last year may want opening now. But you will always be drawing the same <em>kind</em> of line — deciding, for the decision in front of you, how much the types should say and where the contract takes over. Do that well, boundary by boundary, and you get the thing we have been building toward all along: software that is correct where it must be and flexible where it must be, in one codebase, without contradiction. A tight core. An open edge. And a contract holding the two in a single, consistent whole.</p>
 

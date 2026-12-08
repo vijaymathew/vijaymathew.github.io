@@ -96,17 +96,17 @@ end</code></pre>
 <pre><code>-- The whole process, read top to bottom: place, then ship.
 function fulfill(d: Draft, tracking: Tracking_Id): Result[Shipped, String]
 do
-  match place(d) of
-    Ok as placed then
-      result := create Ok[Shipped, String].make(ship(placed.value, tracking))
-    Err as e then
-      result := create Err[Shipped, String].make(e.error)   -- placing failed; stop here
-  end
+  -- if placing fails, its Err is the result; otherwise ship what was placed
+  result := result_map(
+    place(d),
+    fn (p: Placed): Shipped do
+      result := ship(p, tracking)
+    end)
 end</code></pre>
 
 <p>The pipeline reads as the process itself: place the draft; if that succeeded, ship what came back; if it failed, carry the reason out and go no further. There is no shared mutable object threaded through the steps, and no stage that runs on the assumption that a previous stage left things tidy. Each arrow in the state diagram is one function, and the diagram and the code are the same structure.</p>
 
-<p>Because <code>ship</code> receives <code>placed.value</code> — a genuine <code>Placed</code> produced by <code>place</code> — it never runs on anything but a fully-formed placed order. The pipeline cannot be assembled in the wrong order, because the types would not line up: <code>ship</code>'s output is a <code>Shipped</code>, which is not what <code>place</code> accepts, so "ship then place" does not even compose. The legal sequence is the only one that typechecks.</p>
+<p>Because <code>ship</code> receives <code>p</code> — a genuine <code>Placed</code> produced by <code>place</code> — it never runs on anything but a fully-formed placed order. The pipeline cannot be assembled in the wrong order, because the types would not line up: <code>ship</code>'s output is a <code>Shipped</code>, which is not what <code>place</code> accepts, so "ship then place" does not even compose. The legal sequence is the only one that typechecks.</p>
 </section>
 
 <section id="decisions-vs-effects" class="level2" data-number="5.5">
