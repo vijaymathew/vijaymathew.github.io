@@ -5,8 +5,337 @@
   <link href="https://schemer.in/nex/blog/feed.xml" rel="self"/>
   <link href="https://schemer.in/nex/blog/"/>
   <id>https://schemer.in/nex/blog/</id>
-  <updated>2026-12-04T00:00:00Z</updated>
+  <updated>2026-12-11T00:00:00Z</updated>
   <author><name>Vijay Mathew</name></author>
+  <entry>
+    <title>Patterns for Services That Stay Up</title>
+    <link href="https://schemer.in/nex/blog/reliable-services.html"/>
+    <id>https://schemer.in/nex/blog/reliable-services.html</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Reliability and scaling patterns for services, distilled from the Internet&#x27;s core design principles.</summary>
+    <category term="software-design"/>
+    <category term="concurrency"/>
+    <category term="contracts"/>
+    <content type="html" xml:base="https://schemer.in/nex/blog/">&lt;p&gt;The Internet is built from parts that fail all the time — links drop packets, routers reboot, and messages may arrive twice, late or never. It works anyway because of a few design decisions. In this blog post we look at how they apply to the high-level, distributed software components and services that we normally build as software engineers. A service architecture faces the same challenges as the Internet, but at a different scale. A call to another service can time out, fail, or succeed without the caller ever hearing about it. This post works through the patterns that carry over, using Nex tasks and channels to show them. It ends with the places where these patterns stop working, because services have problems a network doesn&amp;rsquo;t.&lt;/p&gt;
+&lt;h2 id=&quot;the-model&quot;&gt;The model&lt;/h2&gt;
+&lt;p&gt;In Nex, a thread of execution is known as a &lt;em&gt;task&lt;/em&gt;. In this post we model a service as a task that receives requests from a channel. Each request carries its own reply channel, and the client waits on that channel for the answer. Here is a payment request:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;class Payment
+create
+  make(id: String, amount: Integer, deadline: Integer, reply: Channel[String])
+  do
+    this.id := id
+    this.amount := amount
+    this.deadline := deadline
+    this.reply := reply
+  end
+feature
+  id: String
+  amount: Integer
+  deadline: Integer
+  reply: Channel[String]
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;A channel inside one process never loses, duplicates or reorders a value, so a network&amp;rsquo;s failures have to be put in on purpose. The server below loses 30% of its replies. It is the worst kind of failure for a client: the payment was made, but the client is never told.&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;intern time/Date_Time
+
+function serve(queue: Channel[Payment], ledger: Ledger)
+do
+  from let open := true until not open do
+    if ?queue.receive(1000) as p then
+      if now() &amp;lt; p.deadline then
+        let answer := ledger.apply(p)
+        if random_real() &amp;gt; 0.3 then   -- lose 30% of the replies
+          p.reply.send(answer, 10)
+        end
+      end
+    else
+      open := false
+    end
+  end
+end
+
+function now(): Integer
+do
+  result := create Date_Time.now().epoch_millis
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The server stops after a second with no requests. The deadline check is explained &lt;a href=&quot;#backpressure-and-load-shedding&quot;&gt;below&lt;/a&gt;.&lt;/p&gt;
+&lt;h2 id=&quot;correctness-belongs-at-the-endpoints&quot;&gt;Correctness belongs at the endpoints&lt;/h2&gt;
+&lt;p&gt;A client that hears nothing back can&amp;rsquo;t tell a lost request from a lost reply. The only safe thing it can do is send the request again, and so the server must make a repeated request harmless. Infrastructure in the middle can&amp;rsquo;t do this for you. A queue that promises &amp;ldquo;exactly-once delivery&amp;rdquo; still can&amp;rsquo;t know whether your handler finished its work before it crashed. The check has to be made at the place that knows what &amp;ldquo;done&amp;rdquo; means.&lt;/p&gt;
+&lt;p&gt;TCP solves this with sequence numbers. The receiver uses them to spot a segment it has already seen, and drops it. In a service, an &lt;em&gt;idempotency key&lt;/em&gt; does the same job: the client picks an id for the operation and sends it with every attempt. The ledger remembers which ids it has applied:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;class Ledger
+create
+  make
+  do
+    applied := {}
+  end
+feature
+  balance: Integer
+  applied: Map[String, String]
+
+  apply(p: Payment): String
+  require
+    positive: p.amount &amp;gt; 0
+  do
+    if not applied.contains_key(p.id) then
+      balance := balance + p.amount
+      applied.put(p.id, &amp;quot;accepted &amp;quot; + p.id)
+    end
+    result := applied.get(p.id)
+  ensure
+    applied_once: old applied.contains_key(p.id) implies balance = old balance
+    remembered: applied.contains_key(p.id)
+  end
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The postcondition &lt;code&gt;applied_once&lt;/code&gt; says what idempotent means for this class: a payment the ledger has already seen leaves the balance alone. The repeated request still gets the answer stored the first time, so a client that retries gets the same reply it would have got if nothing had been lost. Take out the &lt;code&gt;if&lt;/code&gt; and apply the same payment twice, and the contract reports it on the second call:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;Error: Postcondition violation: applied_once
+  Ledger.apply does not deliver its postcondition `applied_once`.
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Idempotency also takes care of a subtler problem. A reply that arrives after the client gave up can be read by the client&amp;rsquo;s &lt;em&gt;next&lt;/em&gt; attempt. Since every attempt for an id gets the same answer, it doesn&amp;rsquo;t matter which one the client reads.&lt;/p&gt;
+&lt;h2 id=&quot;timeouts-retries-and-backoff&quot;&gt;Timeouts, retries and backoff&lt;/h2&gt;
+&lt;p&gt;The client waits a limited time for each reply, and tries again with the same id:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;function pay(shards: Array[Channel[Payment]], id: String, amount: Integer, max_attempts: Integer): ?String
+require
+  some_attempts: max_attempts &amp;gt; 0
+do
+  let reply: Channel[String] := create Channel[String].with_capacity(1)
+  from let attempt := 0 until result /= nil or attempt = max_attempts do
+    if attempt &amp;gt; 0 then
+      sleep(backoff(attempt))
+    end
+    let deadline := now() + 100
+    admit(route(shards, id), create Payment.make(id, amount, deadline, reply))
+    if ?reply.receive(100) as answer then
+      if answer /= &amp;quot;busy&amp;quot; then
+        result := answer
+      end
+    end
+    attempt := attempt + 1
+  end
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;receive(100)&lt;/code&gt; is the timeout: it gives &lt;code&gt;nil&lt;/code&gt; if no reply comes within 100 ms. The result is a detachable type denoted as &lt;code&gt;?String&lt;/code&gt; (i.e., it could be either a &lt;code&gt;String&lt;/code&gt; or &lt;code&gt;nil&lt;/code&gt;) because the client may run out of attempts, and the caller then has to decide what to do. A client that retried for ever would only hide the failure.&lt;/p&gt;
+&lt;p&gt;The wait between attempts matters as much as the retry. If every client retries right away, a service that slowed down under load gets the same load again, all at once. Waiting longer after each failure (&lt;em&gt;exponential backoff&lt;/em&gt;) spreads the retries out over time. Making each wait random (&lt;em&gt;jitter&lt;/em&gt;) stops clients that failed together from retrying together:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;function backoff(attempt: Integer): Integer
+  note &amp;quot;A random wait below a ceiling that doubles with each attempt.&amp;quot;
+require
+  retrying: attempt &amp;gt;= 1
+do
+  let ceiling := (50 * 2 ^ attempt).min(2000)
+  result := (random_real() * ceiling.to_real).floor
+ensure
+  bounded: 0 &amp;lt;= result and result &amp;lt; 2000
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;A fixed 100 ms timeout is a simplification. TCP measures the round-trip time as it goes and sets its timeout from the average and the spread. A service can do the same by setting timeouts from observed latency percentiles rather than from a guess.&lt;/p&gt;
+&lt;h2 id=&quot;backpressure-and-load-shedding&quot;&gt;Backpressure and load shedding&lt;/h2&gt;
+&lt;p&gt;A queue with no limit doesn&amp;rsquo;t make a server faster. It only delays the moment the server falls over, and meanwhile every request waits longer. A buffered channel has a fixed capacity, and that capacity is the server&amp;rsquo;s limit:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;let queue: Channel[Payment] := create Channel[Payment].with_capacity(64)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;When the queue is full, &lt;code&gt;send&lt;/code&gt; waits. That is &lt;em&gt;backpressure&lt;/em&gt;: a fast producer is slowed to the speed of the consumer, the way TCP&amp;rsquo;s receive window stops a fast sender from overrunning a slow receiver.&lt;/p&gt;
+&lt;p&gt;Waiting isn&amp;rsquo;t always the right answer. Most callers of a payment service would rather hear &amp;ldquo;busy&amp;rdquo; right away than wait an unknown time. &lt;code&gt;try_send&lt;/code&gt; either puts the value in the queue at once or refuses, so the front door can turn work away at once:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;function admit(queue: Channel[Payment], p: Payment)
+do
+  if not queue.try_send(p) then
+    p.reply.send(&amp;quot;busy&amp;quot;)
+  end
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The client treats &lt;code&gt;&quot;busy&quot;&lt;/code&gt; as it treats a timeout: it backs off and tries again. &lt;code&gt;send(v, ms)&lt;/code&gt; lies between the two, and waits for room only up to a limit.&lt;/p&gt;
+&lt;p&gt;A request can also become useless while it waits. If the client gave up 50 ms ago, the server that finally takes the request off the queue does work nobody will read. That&amp;rsquo;s why each &lt;code&gt;Payment&lt;/code&gt; carries a &lt;code&gt;deadline&lt;/code&gt;, and why &lt;code&gt;serve&lt;/code&gt; checks it before doing anything. When one service calls another, the deadline should go with the call, so every service along the way knows how much time is left.&lt;/p&gt;
+&lt;h2 id=&quot;adapting-to-load&quot;&gt;Adapting to load&lt;/h2&gt;
+&lt;p&gt;How many requests should a client have in flight at once? Any fixed number is wrong at some point: too low when the service is idle and too high when it is struggling. TCP answers the same question for packets with &lt;em&gt;additive increase, multiplicative decrease&lt;/em&gt;. It grows its window by a small step while things go well, and cuts it sharply, classically by half, when a packet is lost. Every sender follows this rule on its own, and together they keep the network from congestion collapse. Netflix&amp;rsquo;s &lt;code&gt;concurrency-limits&lt;/code&gt; library applies TCP&amp;rsquo;s congestion-control algorithms to service calls, treating a service&amp;rsquo;s concurrency limit as a congestion window. Besides AIMD, it has limiters that watch latency and cut the limit as soon as requests start to queue, before any fail.&lt;/p&gt;
+&lt;p&gt;Here is a simplified limiter as a Nex class:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;class Limiter
+  note &amp;quot;Additive-increase, multiplicative-decrease limit on requests in flight.&amp;quot;
+create
+  make(ceiling: Integer)
+  require
+    positive: ceiling &amp;gt; 0
+  do
+    this.ceiling := ceiling
+    limit := 1
+  end
+feature
+  limit: Integer
+  ceiling: Integer
+  in_flight: Integer
+
+  try_acquire: Boolean
+    note &amp;quot;Take a slot if fewer than `limit` requests are in flight.&amp;quot;
+  do
+    if in_flight &amp;lt; limit then
+      in_flight := in_flight + 1
+      result := true
+    end
+  ensure
+    taken: result implies in_flight = old in_flight + 1
+    refused: not result implies in_flight = old in_flight
+  end
+
+  release(succeeded: Boolean)
+    note &amp;quot;Give the slot back, and grow or cut the limit by how it went.&amp;quot;
+  require
+    holding: in_flight &amp;gt; 0
+  do
+    in_flight := in_flight - 1
+    if succeeded then
+      limit := (limit + 1).min(ceiling)
+    else
+      limit := (limit / 2).max(1)
+    end
+  ensure
+    slot_returned: in_flight = old in_flight - 1
+    grew: succeeded implies limit &amp;gt;= old limit
+    cut: not succeeded implies limit &amp;lt;= old limit
+  end
+invariant
+  limit_in_range: 1 &amp;lt;= limit and limit &amp;lt;= ceiling
+  count_valid: in_flight &amp;gt;= 0
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;After a cut, &lt;code&gt;in_flight&lt;/code&gt; can be above &lt;code&gt;limit&lt;/code&gt; for a while. That is deliberate: requests already sent are left to finish, and no new one starts until the count drops below the new limit.&lt;/p&gt;
+&lt;p&gt;Code like this is easy to get slightly wrong, so I ran &lt;a href=&quot;nex-check.html&quot;&gt;&lt;code&gt;nex check&lt;/code&gt;&lt;/a&gt; on it. With &lt;code&gt;.min(ceiling)&lt;/code&gt; left out, it finds the shortest way to break the invariant in three calls:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;  FAIL  Class invariant `limit_in_range` does not hold after Limiter.release
+        shortest example found (3 steps):
+        let o1 := create Limiter.make(1)
+        let r1 := o1.try_acquire
+        o1.release(true)    -- Class invariant violation: limit_in_range
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The limiter is a mutable object, so it must belong to one task: the one that sends the requests and reads the replies. That leads to the next pattern.&lt;/p&gt;
+&lt;h2 id=&quot;state-lives-with-its-owner&quot;&gt;State lives with its owner&lt;/h2&gt;
+&lt;p&gt;A router doesn&amp;rsquo;t know what connections pass through it. All the state of a TCP connection is kept at its two ends, so when a router fails, no connection is lost; the packets simply take another path. The only state lost is that of a party that has itself failed, and nobody else needed it.&lt;/p&gt;
+&lt;p&gt;For services, this means:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;An instance that keeps no state can be replaced, restarted or copied freely.&lt;/li&gt;
+&lt;li&gt;State that must exist has exactly one owner, and everyone else reaches it by sending a message.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;In the example, each ledger belongs to one &lt;code&gt;serve&lt;/code&gt; task, and no other task changes it. This is more than tidiness. In Nex, a program whose tasks race on a shared mutable object has undefined behaviour. Well-behaved tasks talk through channels, or through atomics and mutexes.&lt;/p&gt;
+&lt;p&gt;To scale, run more owners and give each a slice of the state. Each shard is a queue with its own ledger behind it, and &lt;code&gt;route&lt;/code&gt; sends each payment id to the same shard every time:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;let shards: Array[Channel[Payment]] := []
+let ledgers: Array[Ledger] := []
+let servers: Array[Task] := []
+repeat 4 do
+  let queue: Channel[Payment] := create Channel[Payment].with_capacity(64)
+  let ledger := create Ledger.make
+  shards.add(queue)
+  ledgers.add(ledger)
+  servers.add(spawn do
+    serve(queue, ledger)
+  end)
+end
+
+function route(shards: Array[Channel[Payment]], id: String): Channel[Payment]
+do
+  result := shards.get(id.hash.abs % shards.length)
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Routing by key is what keeps the idempotency key working: a retry goes to the shard that remembers the first attempt. Sending three payments, one of them twice, gives one entry per payment. The main task reads the ledgers only after &lt;code&gt;await_all&lt;/code&gt; has seen every server stop, so it never reads a ledger while its owner might still change it:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;print(pay(shards, &amp;quot;order-17&amp;quot;, 250, 5))
+print(pay(shards, &amp;quot;order-18&amp;quot;, 100, 5))
+print(pay(shards, &amp;quot;order-17&amp;quot;, 250, 5))
+await_all(servers)
+print(ledgers.map(fn (l) =&amp;gt; l.balance))
+&lt;/code&gt;&lt;/pre&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;&amp;quot;accepted order-17&amp;quot;
+&amp;quot;accepted order-18&amp;quot;
+&amp;quot;accepted order-17&amp;quot;
+[0, 250, 0, 100]
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The same structure, with more levels, gives a &lt;em&gt;cell-based architecture&lt;/em&gt;. A top-level router knows only which cell owns a range of keys, and each cell routes within itself, the way one Internet route stands for a whole block of addresses.&lt;/p&gt;
+&lt;p&gt;With &lt;code&gt;route&lt;/code&gt; in place, the &lt;code&gt;Limiter&lt;/code&gt; from the previous section can be put to work. &lt;code&gt;pay_all&lt;/code&gt; sends a batch of payments from one task and keeps as many in flight as the limiter allows. When the limiter refuses, it waits for the oldest reply. A reply counts as a success, and a timeout or &lt;code&gt;&quot;busy&quot;&lt;/code&gt; as a failure. To keep the example short, failed payments are not retried.&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;function pay_all(shards: Array[Channel[Payment]], ids: Array[String], limiter: Limiter)
+do
+  let waiting: Array[Payment] := []
+  from let next := 0 until next = ids.length and waiting.is_empty do
+    if next &amp;lt; ids.length and limiter.try_acquire then
+      let reply: Channel[String] := create Channel[String].with_capacity(1)
+      let p := create Payment.make(ids.get(next), 100, now() + 100, reply)
+      admit(route(shards, p.id), p)
+      waiting.add(p)
+      next := next + 1
+    else
+      let p := waiting.get(0)
+      waiting.remove(0)
+      if ?p.reply.receive((p.deadline - now()).max(1)) as answer then
+        limiter.release(answer /= &amp;quot;busy&amp;quot;)
+      else
+        limiter.release(false)
+      end
+    end
+  end
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Printing &lt;code&gt;limiter.limit&lt;/code&gt; after each reply, for a batch of 60 payments, gave the sawtooth that AIMD is known for: &lt;code&gt;2 3 4 2 3 4 2 3 4 2 1 2 3 1 …&lt;/code&gt;. The limit never settles, because our server loses 30% of its replies at random, and a limiter that counts failures can&amp;rsquo;t tell a random loss from an overloaded server. TCP has the same problem on lossy wireless links. It is one reason for limiters that also watch latency.&lt;/p&gt;
+&lt;h2 id=&quot;state-that-expires&quot;&gt;State that expires&lt;/h2&gt;
+&lt;p&gt;Routing tables, DNS answers and service registries hold &lt;em&gt;soft state&lt;/em&gt;: an entry lasts only as long as someone keeps refreshing it. When an instance dies, its entry goes away on its own, and nobody has to notice the death and clean up. A lease works the same way, and so does a heartbeat. In Nex, the timeout on &lt;code&gt;receive&lt;/code&gt; is all that is needed to watch one:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;function watch(heartbeats: Channel[String], ttl: Integer)
+do
+  from let alive := true until not alive do
+    if ?heartbeats.receive(ttl) as beat then
+      print(&amp;quot;alive: &amp;quot; + beat)
+    else
+      alive := false
+      print(&amp;quot;no heartbeat for &amp;quot; + ttl + &amp;quot; ms: out of rotation&amp;quot;)
+    end
+  end
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Here an instance sends three heartbeats, 100 ms apart, and then stops, as a crashed instance would. Nobody tells the watcher that the instance has gone. It finds out because the heartbeats stop arriving:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;let heartbeats: Channel[String] := create Channel[String].with_capacity(1)
+spawn do
+  repeat 3 do
+    heartbeats.send(&amp;quot;payments-1&amp;quot;)
+    sleep(100)
+  end
+end
+watch(heartbeats, 300)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;&amp;quot;alive: payments-1&amp;quot;
+&amp;quot;alive: payments-1&amp;quot;
+&amp;quot;alive: payments-1&amp;quot;
+&amp;quot;no heartbeat for 300 ms: out of rotation&amp;quot;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Soft state keeps working when the control plane fails. If the registry stops answering, clients keep the last list of instances they had, and the data plane goes on serving. AWS calls this &lt;em&gt;static stability&lt;/em&gt;: a system that keeps working, with what it already knows, while the parts that change it are down.&lt;/p&gt;
+&lt;h2 id=&quot;a-small-stable-contract&quot;&gt;A small, stable contract&lt;/h2&gt;
+&lt;p&gt;The Internet has one small agreement at its centre: IP. Everything above it and everything below it has changed many times, because the agreement in the middle hasn&amp;rsquo;t. A service architecture benefits from the same thing, a small agreement that every service speaks, such as a request envelope with an id, a deadline and a reply address, or a shared event format.&lt;/p&gt;
+&lt;p&gt;In Nex that agreement can be written as a deferred class with contracts, as shown in &lt;a href=&quot;when-code-is-cheap.html&quot;&gt;When Code Is Cheap, Design the Promises&lt;/a&gt;. The implementations on either side can then change as often as they like, and &lt;code&gt;nex check&lt;/code&gt; will tell whether each one still keeps the contract.&lt;/p&gt;
+&lt;h2 id=&quot;where-these-patterns-stop-working&quot;&gt;Where these patterns stop working&lt;/h2&gt;
+&lt;p&gt;The Internet&amp;rsquo;s design assume things that a service architecture doesn&amp;rsquo;t always offer.&lt;/p&gt;
+&lt;h3 id=&quot;retries-multiply&quot;&gt;Retries multiply&lt;/h3&gt;
+&lt;p&gt;A TCP connection has two ends, and only one of them retransmits. A service call often goes through several services, and if each one retries, the retries multiply. With three attempts at each of five levels, one failure at the bottom can turn into 3⁵ = 243 calls. The usual fixes:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Retry at one level only, usually the one closest to the user.&lt;/li&gt;
+&lt;li&gt;Give each client a retry budget. The Google SRE book describes allowing retries only while they make up less than 10% of a client&amp;rsquo;s requests.&lt;/li&gt;
+&lt;li&gt;Pass the deadline down, so that no service retries for a caller that has already given up.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;not-every-client-cooperates&quot;&gt;Not every client cooperates&lt;/h3&gt;
+&lt;p&gt;TCP congestion control works because senders slow down of their own accord. A buggy client inside your company won&amp;rsquo;t. So the server must protect itself: bounded queues, &lt;code&gt;try_send&lt;/code&gt; and quotas per client work whatever the client does. A &lt;code&gt;Limiter&lt;/code&gt; in each client is a courtesy. Load shedding at the server is the guarantee.&lt;/p&gt;
+&lt;h3 id=&quot;delivered-is-not-done&quot;&gt;Delivered is not done&lt;/h3&gt;
+&lt;p&gt;A TCP acknowledgement means the bytes reached the other machine, not that the program there did anything with them. Channels make this concrete. When &lt;code&gt;send&lt;/code&gt; returns on a buffered channel, the value is in the buffer. On an unbuffered channel, &lt;code&gt;send&lt;/code&gt; returns once a receiver has taken the value. In neither case has the payment been made. The acknowledgement that counts is the reply that comes back after the work is done, which is why every &lt;code&gt;Payment&lt;/code&gt; carries a reply channel. In a real system the same idea shows up as the outbox pattern, sagas and reconciliation jobs.&lt;/p&gt;
+&lt;h3 id=&quot;shared-state-is-a-different-problem&quot;&gt;Shared state is a different problem&lt;/h3&gt;
+&lt;p&gt;The Internet hardly ever needs two places to agree on a value. Services need it all the time. Keeping the edges stateless and each piece of state in one place helps a lot. But once the owner must be replicated, the questions are about consensus and consistency, and that means Raft, CRDTs and the trade-offs of CAP. Nothing in this post answers them.&lt;/p&gt;
+&lt;h3 id=&quot;order-costs-throughput&quot;&gt;Order costs throughput&lt;/h3&gt;
+&lt;p&gt;A single channel delivers in order, and so does a TCP connection. That order is why one slow message holds up every message behind it, the problem QUIC was designed to fix. Most systems need order only within a key: the events of one account, not of all accounts. Routing by key, as &lt;code&gt;route&lt;/code&gt; does, gives each key its own order and lets the shards go at their own speed.&lt;/p&gt;
+&lt;h3 id=&quot;be-strict-in-what-you-accept&quot;&gt;Be strict in what you accept&lt;/h3&gt;
+&lt;p&gt;&amp;ldquo;Be liberal in what you accept&amp;rdquo; served the early Internet well, but tolerant parsers became a source of security bugs and of habits nobody could later remove. &lt;a href=&quot;https://www.rfc-editor.org/rfc/rfc9413&quot;&gt;RFC 9413&lt;/a&gt; revisits it. A JSON object with the same key twice is a good example: one parser keeps the first value, another the last, and two services read the same message differently. Since 0.8.3, Nex&amp;rsquo;s &lt;code&gt;Json&lt;/code&gt; rejects such an object. Preconditions belong at a service&amp;rsquo;s boundary for the same reason. Reject a malformed request clearly and at once, and let the version number of the contract say which changes are allowed.&lt;/p&gt;
+&lt;h3 id=&quot;stable-contracts-harden&quot;&gt;Stable contracts harden&lt;/h3&gt;
+&lt;p&gt;The other side of a small, stable agreement is that it becomes very hard to change. IPv6 has taken decades to replace IPv4 because so much depends on IPv4. Give a shared contract a version and a place for extensions from the start, while changing it is still cheap.&lt;/p&gt;
+&lt;h2 id=&quot;summary&quot;&gt;Summary&lt;/h2&gt;
+&lt;p&gt;The patterns that carry over are these:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Correctness at the endpoints, with idempotency keys to make retries safe.&lt;/li&gt;
+&lt;li&gt;Timeouts, and retries with backoff and jitter.&lt;/li&gt;
+&lt;li&gt;Bounded queues, load shedding and deadlines.&lt;/li&gt;
+&lt;li&gt;Limits that adapt to how the service is doing.&lt;/li&gt;
+&lt;li&gt;State owned in one place, split into shards by key.&lt;/li&gt;
+&lt;li&gt;State that expires unless it is refreshed.&lt;/li&gt;
+&lt;li&gt;A small contract that everything speaks.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Tasks and channels express each of them directly: &lt;code&gt;receive(ms)&lt;/code&gt; is a timeout, &lt;code&gt;with_capacity(n)&lt;/code&gt; a bounded queue, &lt;code&gt;try_send&lt;/code&gt; load shedding, a reply channel an acknowledgement. The patterns have nothing to say about deep call chains, clients that don&amp;rsquo;t cooperate, or state that must be replicated. Those need tools of their own.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Contracts That Test Themselves</title>
     <link href="https://schemer.in/nex/blog/nex-check.html"/>
