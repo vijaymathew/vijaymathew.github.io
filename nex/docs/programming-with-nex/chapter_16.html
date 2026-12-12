@@ -144,6 +144,20 @@ end</code></pre>
 <pre><code>nex&gt; max_of([])
 Error: Precondition violation: not_empty</code></pre>
 <p>The failure occurs at the boundary where the mistake was made. That is the practical value of contracts: errors are reported where they originate, not later after damage has spread.</p>
+<p>Sometimes the mistake can be reported even earlier, before the program runs at all. When a call passes values written directly in the code, Nex can work out the precondition for itself while it checks the program:</p>
+<pre><code>function percent(part, whole: Integer): Integer
+require
+  whole_positive: whole &gt; 0
+do
+  result := part * 100 / whole
+end
+
+print("Computing...")
+print(percent(3, 0))</code></pre>
+<p>Running this program reports:</p>
+<pre><code>Error: Type checking failed
+Type error at line 9, column 7: This call to percent can never meet its precondition `whole_positive` (whole &gt; 0), since whole is 0. The call would always fail.</code></pre>
+<p>Not even <code>Computing...</code> is printed. Whenever the program reached that call, it would fail, so Nex refuses to run the program at all, as it would for a type error. The check is deliberately modest. It considers only calls of functions and constructors, and only <code>Integer</code>, <code>Boolean</code> and <code>Char</code> values written directly in the call. It reports a precondition only when it is certain to be false. If the 0 arrived in a variable, as in <code>percent(3, total)</code>, Nex would not try to follow it. The precondition would be checked when the call runs, exactly as before. At the REPL, the same check runs once you have entered <code>:typecheck on</code> (<a href="chapter_2.html" title="Chapter 2: Values, Types, and Variables">Chapter 2</a>). That is why the transcripts in this chapter still show violations at run time.</p>
 </section>
 <section class="level2" data-number="17.5" id="preconditions-are-not-input-validation">
 <h2 class="anchored" data-anchor-id="preconditions-are-not-input-validation" data-number="17.5"> Preconditions Are Not Input Validation</h2>
@@ -268,6 +282,7 @@ nex&gt; savings.balance
 <li>A precondition states what must be true before a routine may be called</li>
 <li><code>require</code> clauses define the caller’s obligations, not the routine’s promises</li>
 <li>If a precondition is violated, the caller is wrong; the routine is not required to compensate</li>
+<li>A call whose constant arguments can never meet the precondition is rejected before the program runs</li>
 <li>Good precondition names document intent and improve error messages</li>
 <li>A good precondition asks for no more than the routine needs, and the caller can check it before calling</li>
 <li>Use contracts for programming obligations inside the system, not for uncertain external input</li>
