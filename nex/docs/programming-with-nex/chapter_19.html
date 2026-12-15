@@ -54,6 +54,17 @@ nex&gt; from
        sum := sum + i
      end</code></pre>
 <p>The invariant describes what remains true every time control reaches the top of the loop body. The variant is a quantity that must get smaller as the loop progresses. It is evidence that the loop will finish.</p>
+<p>A <code>repeat</code> or <code>across</code> loop may have an invariant too, written before <code>do</code> and checked in the same way. These loops take no variant.</p>
+<pre><code>nex&gt; let total := 0
+nex&gt; across [3, 1, 4] as x
+     invariant
+       total_non_negative: total &gt;= 0
+     do
+       total := total + x
+     end
+nex&gt; print(total)
+8</code></pre>
+<p>An <code>across</code> invariant is checked before each iteration, before the element is bound, so it cannot name the element. Here it may speak of <code>total</code> but not of <code>x</code>.</p>
 </section>
 <section class="level2" data-number="20.2" id="loop-invariants">
 <h2 class="anchored" data-anchor-id="loop-invariants" data-number="20.2"> Loop Invariants</h2>
@@ -224,7 +235,7 @@ nex&gt; from
          result := result + 1
        end
      ensure
-       quotient_exact: result * b &lt;= a and a &lt; (result + 1) * b
+       quotient_exact: result * b &lt;= a and a - result * b &lt; b
      end
 
 nex&gt; quotient(17, 5)
@@ -236,6 +247,7 @@ nex&gt; quotient(17, 5)
 <li><strong>The loop ends.</strong> The variant <code>r</code> falls by <code>b</code>, which is positive, on every iteration, and the invariant keeps it from going below zero. That is all <a href="chapter_19.html#loop-variants" title="Section 19.4: Loop Variants">Section 19.4</a> asks of a variant.</li>
 <li><strong>The answer is correct at exit.</strong> The loop stops when <code>r &lt; b</code>. Together with the invariant, that gives <code>0 &lt;= a - result * b &lt; b</code>, which is the postcondition <code>quotient_exact</code>.</li>
 </ol>
+<p>The second half of <code>quotient_exact</code> is written <code>a - result * b &lt; b</code>, not the more natural <code>a &lt; (result + 1) * b</code>. The two mean the same, but <code>(result + 1) * b</code> can be larger than the largest <code>Integer</code> even when the answer is not. Then checking the postcondition would itself fail with an overflow, for a call such as <code>quotient(b, b)</code> with a very large <code>b</code>, whose answer is simply <code>1</code>.</p>
 <p>Now suppose the exit condition is written carelessly as <code>until r = 0</code>. It looks reasonable: stop when nothing is left. Exact divisions still work:</p>
 <pre><code>nex&gt; quotient(15, 5)
 3
