@@ -90,6 +90,28 @@ a <code>String</code> its characters, and a <code>Map</code> its entries as
 loop. It is checked before each iteration, when <code>x</code> is not yet
 bound, so it cannot name <code>x</code>.</p>
 
+<p>With <code>after s</code>, the invariant may speak of the elements the
+body has finished with. <code>s</code> is a fresh array, empty when the loop
+starts, and each iteration whose body completes adds its element:</p>
+
+<div class="grammar">
+<table>
+<tr><td><code>across e as x after s &langle;inv&rangle; do b end</code></td><td class="op">&rarr;</td><td></td></tr>
+<tr><td colspan="3"><code>do let _c := e.cursor; _c.start; let s := [];</code></td></tr>
+<tr><td colspan="3">&nbsp;&nbsp;<code>from &langle;inv&rangle; until _c.at_end do let x := _c.item ; b ; s.add(x) ; _c.next end end</code></td></tr>
+</table>
+</div>
+
+<p>The type of <code>s</code> is <code>Array[T]</code>, where <code>T</code> is
+the type of <code>x</code>, so it works with anything <code>across</code>
+does. <code>s.add(x)</code> is part of the body as a <code>rescue</code>
+clause guards it, so an iteration that fails adds nothing, and one that
+<code>retry</code> runs again adds its element once. <code>s</code> must
+differ from <code>x</code>, and may be named only in the invariant
+(Section&nbsp;<a href="static.html#sec-4.6">4.6</a>). When contracts are not checked, neither
+<code>let s := []</code> nor <code>s.add(x)</code> is run, and
+<code>s</code> is never built.</p>
+
 <h2 id="sec-C.4"><span class="secno">C.4</span>Cascaded Conditionals</h2>
 
 <p>The <code>elseif</code> chain abbreviates nested conditionals.</p>
