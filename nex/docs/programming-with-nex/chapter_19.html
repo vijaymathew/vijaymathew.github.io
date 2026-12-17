@@ -177,6 +177,30 @@ nex&gt; print(total)
 <li>if <code>result</code> is <code>false</code>, then the target has not appeared in positions <code>0</code> through <code>i - 1</code></li>
 </ul>
 <p>Written informally, that is exactly the right insight. Writing it formally can be verbose, and that is normal. Loop invariants are not always elegant. Their job is not elegance. Their job is to say exactly what progress has been made.</p>
+<p>A <em>quantifier</em> says it in one line. <code>across s as x all p end</code> is true when <code>p</code> holds for every element <code>x</code> of <code>s</code>, and <code>across s as x some p end</code> when it holds for at least one. After <code>across</code>, <code>lo |..| hi</code> is the integers from <code>lo</code> to <code>hi</code>, so the positions scanned so far are <code>0 |..| i - 1</code>:</p>
+<pre><code>nex&gt; function contains(items: Array[Integer], target: Integer): Boolean
+     do
+       from
+         let i := 0
+       invariant
+         index_in_range: 0 &lt;= i and i &lt;= items.length
+         not_seen: not result implies across 0 |..| i - 1 as k all items.get(k) /= target end
+         seen: result implies across 0 |..| i - 1 as k some items.get(k) = target end
+       variant
+         items.length - i
+       until
+         i = items.length or result
+       do
+         if items.get(i) = target then
+           result := true
+         end
+         i := i + 1
+       end
+     ensure
+       found: result implies across items as x some x = target end
+       absent: not result implies across items as x all x /= target end
+     end</code></pre>
+<p>When <code>i</code> is <code>0</code>, there are no positions before it: <code>all</code> over nothing is <code>true</code>, and <code>some</code> over nothing is <code>false</code>, which <code>result</code> is too. The postcondition now says what the function is for, and with the invariant <code>nex verify</code> proves it.</p>
 <p>When the loop exits:</p>
 <ul>
 <li>either <code>result</code> is <code>true</code>, so the target was found</li>
@@ -208,6 +232,7 @@ nex&gt; print(total)
      end</code></pre>
 <p>The essential informal invariant is simple:</p>
 <p><code>result</code> is the maximum of the elements in positions <code>0</code> through <code>i - 1</code>.</p>
+<p>As a quantifier, half of it is <code>is_max: across 0 |..| i - 1 as k all items.get(k) &lt;= result end</code>, and it is enough for the postcondition <code>upper: across items as x all x &lt;= result end</code>.</p>
 <p>That one sentence explains the whole algorithm. If you cannot say something like that about a loop, you probably do not yet understand the loop well enough to trust it.</p>
 <p><code>max_of</code>, <code>sum_to</code>, and <code>contains</code> all follow the general pattern of accumulator loops:</p>
 <ul>
