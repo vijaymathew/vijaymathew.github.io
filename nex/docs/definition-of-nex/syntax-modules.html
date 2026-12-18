@@ -45,6 +45,7 @@ definitions, type declarations, and statements.</p>
 <tr><td></td><td class="op">|</td><td><span class="nt">uniondec</span></td><td class="cmt">&mdash; union declaration</td></tr>
 <tr><td></td><td class="op">|</td><td><span class="nt">extdec</span></td><td class="cmt">&mdash; extension</td></tr>
 <tr><td></td><td class="op">|</td><td><span class="nt">fundec</span> <span class="op">|</span> <span class="nt">funsig</span></td><td class="cmt">&mdash; function definition / declaration</td></tr>
+<tr><td></td><td class="op">|</td><td><span class="nt">lemmadec</span></td><td class="cmt">&mdash; lemma</td></tr>
 <tr><td></td><td class="op">|</td><td><span class="nt">tydec</span></td><td class="cmt">&mdash; type alias / refinement</td></tr>
 <tr><td></td><td class="op">|</td><td><span class="nt">stmt</span></td><td class="cmt">&mdash; top-level statement</td></tr>
 </table>
@@ -301,6 +302,8 @@ postcondition, and an optional rescue clause.</p>
 <tr><td class="nt">fundec</td><td class="op">::=</td><td><span class="lit">function</span> <span class="nt">id</span> &langle;<span class="nt">gen</span>&rangle; <span class="lit">(</span> &langle;<span class="nt">params</span>&rangle; <span class="lit">)</span> &langle;<span class="lit">:</span> <span class="nt">ty</span>&rangle; &langle;<span class="nt">note</span>&rangle;</td></tr>
 <tr><td></td><td></td><td>&nbsp;&nbsp;&langle;<span class="nt">require</span>&rangle; &langle;<span class="nt">var</span>&rangle; <span class="lit">do</span> <span class="nt">block</span> &langle;<span class="nt">ensure</span>&rangle; &langle;<span class="nt">rescue</span>&rangle; <span class="lit">end</span></td></tr>
 <tr><td class="nt">funsig</td><td class="op">::=</td><td><span class="lit">declare</span> <span class="lit">function</span> <span class="nt">id</span> &langle;<span class="nt">gen</span>&rangle; <span class="lit">(</span> &langle;<span class="nt">params</span>&rangle; <span class="lit">)</span> &langle;<span class="lit">:</span> <span class="nt">ty</span>&rangle; &langle;<span class="nt">note</span>&rangle;</td></tr>
+<tr><td class="nt">lemmadec</td><td class="op">::=</td><td><span class="lit">lemma</span> <span class="nt">id</span> <span class="lit">(</span> &langle;<span class="nt">params</span>&rangle; <span class="lit">)</span> &langle;<span class="nt">note</span>&rangle;</td></tr>
+<tr><td></td><td></td><td>&nbsp;&nbsp;&langle;<span class="nt">require</span>&rangle; &langle;<span class="nt">var</span>&rangle; <span class="lit">do</span> <span class="nt">block</span> &langle;<span class="nt">ensure</span>&rangle; <span class="lit">end</span></td></tr>
 <tr><td class="nt">params</td><td class="op">::=</td><td><span class="nt">param</span> (<span class="lit">,</span> <span class="nt">param</span>)<sup>*</sup></td></tr>
 <tr><td class="nt">param</td><td class="op">::=</td><td><span class="nt">id</span> (<span class="lit">,</span> <span class="nt">id</span>)<sup>*</sup> &langle;<span class="lit">:</span> <span class="nt">ty</span>&rangle;</td><td class="cmt">&mdash; several names may share one type</td></tr>
 <tr><td class="nt">require</td><td class="op">::=</td><td><span class="lit">require</span> <span class="nt">assertion</span><sup>+</sup></td></tr>
@@ -345,6 +348,28 @@ so <code>old money - amount</code> means <code>(old money) - amount</code>.</p>
 <p>A routine that declares a return type delivers its result through the
 cell <code>result</code>, whose value when the body finishes is the value of
 the call.</p>
+
+<p>A <strong>lemma</strong> is a free function with no result that states a
+fact and proves it, for a tool that proves contracts. Its postcondition is
+the fact, its precondition where the fact holds, and its body the proof,
+which may call the lemma itself, with a variant, as an induction does. It has
+no <code>rescue</code> clause. A lemma is called as a statement, and the
+program never runs it (Section&nbsp;<a href="dynamic.html#sec-5.4">5.4</a>): its contract is for the tool,
+which checks the precondition at each call and assumes the postcondition
+after it.</p>
+
+<pre><code>lemma sum_formula(n: Integer)
+require
+  in_range: 0 &lt;= n and n &lt;= 1000000
+variant
+  n
+do
+  if n &gt; 0 then
+    sum_formula(n - 1)
+  end
+ensure
+  closed_form: 2 * sum_to(n) = n * (n + 1)
+end</code></pre>
 
 <p>A one-argument method may bind itself to an arithmetic operator with an
 <code>alias</code> clause. The operator is then <em>exactly</em> sugar for
