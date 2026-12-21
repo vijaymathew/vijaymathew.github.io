@@ -5,8 +5,223 @@
   <link href="https://schemer.in/nex/blog/feed.xml" rel="self"/>
   <link href="https://schemer.in/nex/blog/"/>
   <id>https://schemer.in/nex/blog/</id>
-  <updated>2026-12-11T00:00:00Z</updated>
+  <updated>2026-12-21T00:00:00Z</updated>
   <author><name>Vijay Mathew</name></author>
+  <entry>
+    <title>Contracts You Can Prove</title>
+    <link href="https://schemer.in/nex/blog/contracts-you-can-prove.html"/>
+    <id>https://schemer.in/nex/blog/contracts-you-can-prove.html</id>
+    <published>2026-12-21T00:00:00Z</published>
+    <updated>2026-12-21T00:00:00Z</updated>
+    <summary>An introduction to formal verification with contracts and the nex verify command.</summary>
+    <category term="contracts"/>
+    <category term="ai"/>
+    <category term="software-design"/>
+    <content type="html" xml:base="https://schemer.in/nex/blog/">&lt;p&gt;Here is a function that finds the point halfway between two positions. It is the kind of small helper a model writes in a second, in the middle of a large PR, that nobody looks at closely:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;function middle(low, high: Integer): Integer
+require
+  ordered: 0 &amp;lt;= low and low &amp;lt;= high
+do
+  result := (low + high) / 2
+ensure
+  between: low &amp;lt;= result and result &amp;lt;= high
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The contract says what callers may pass (&lt;code&gt;require&lt;/code&gt;) and what they get back (&lt;code&gt;ensure&lt;/code&gt;). The code looks right, and the obvious tests agree: &lt;code&gt;middle(2, 9)&lt;/code&gt; is 5, and &lt;code&gt;middle(0, 0)&lt;/code&gt; is 0. &lt;a href=&quot;nex-check.html&quot;&gt;&lt;code&gt;nex check&lt;/code&gt;&lt;/a&gt;, which makes up its own tests from the contract, tried it 3,000 times for me and reported no failures.&lt;/p&gt;
+&lt;p&gt;Still, it has a bug, and &lt;a href=&quot;../docs/cmd/verify.html&quot;&gt;&lt;code&gt;nex verify&lt;/code&gt;&lt;/a&gt; finds it:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;$ nex verify middle.nex
+middle.nex: 0 calls with preconditions
+  proved   0
+
+middle.nex: 1 routine, 3 obligations
+  proved   2
+  failed   1
+
+  middle, line 1
+    line 5    FAILED  `low + high` fits in an Integer
+              middle(9223372036854775807, 9223372036854775807) breaks it
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;When &lt;code&gt;low&lt;/code&gt; and &lt;code&gt;high&lt;/code&gt; are both very large, their sum is too big for an &lt;code&gt;Integer&lt;/code&gt;, and the program stops with an arithmetic overflow. The answer would have fitted. The step on the way to it doesn&amp;rsquo;t.&lt;/p&gt;
+&lt;p&gt;This is a famous bug. Java&amp;rsquo;s own binary search computed its middle this way, and it lay there &lt;a href=&quot;https://research.google/blog/extra-extra-read-all-about-it-nearly-all-binary-searches-and-mergesorts-are-broken/&quot;&gt;for about nine years&lt;/a&gt; before a program ran into it. The people who wrote and reviewed that code were some of the brightest in this field. Tests didn&amp;rsquo;t help either, because people often don&amp;rsquo;t think of trying numbers that large.&lt;/p&gt;
+&lt;h2 id=&quot;reasoning-instead-of-trying&quot;&gt;Reasoning instead of trying&lt;/h2&gt;
+&lt;p&gt;How did &lt;code&gt;nex verify&lt;/code&gt; find a call that 3,000 random ones missed? Not by trying more of them. There are far too many pairs of &lt;code&gt;Integer&lt;/code&gt;s for that: at a billion a second, it would take far longer than the universe has existed.&lt;/p&gt;
+&lt;p&gt;It reasons about the code instead. You already know how to do this. If someone claims that &lt;code&gt;n + n&lt;/code&gt; is even for every whole number &lt;code&gt;n&lt;/code&gt;, you don&amp;rsquo;t start with 1 and work your way up. You notice that &lt;code&gt;n + n&lt;/code&gt; is twice something, and you are done, for all of them at once.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;nex verify&lt;/code&gt; does the same with a routine and its contract. It turns them into a question of logic: &lt;em&gt;is there any input that the precondition allows, for which something goes wrong?&lt;/em&gt; A program called a solver, here &lt;a href=&quot;https://github.com/Z3Prover/z3&quot;&gt;Z3&lt;/a&gt;, looks for the answer. If there is such an input, you get to see it. If the solver can show there is none, the routine is &lt;strong&gt;proved&lt;/strong&gt;, and no test could ever break it.&lt;/p&gt;
+&lt;p&gt;This is called &lt;em&gt;formal verification&lt;/em&gt;. It has a reputation for being difficult, and for being reserved for avionics and cryptography. Doing it for a whole system is difficult. But &lt;code&gt;nex verify&lt;/code&gt; puts it within reach of any programmer who can write a contract for a function or a class: asking the question is a single command.&lt;/p&gt;
+&lt;p&gt;The report produced by &lt;code&gt;nex verify&lt;/code&gt; counts &lt;em&gt;obligations&lt;/em&gt;. Each is something that must be true for the routine to work. &lt;code&gt;middle&lt;/code&gt; has three: the sum must fit in an &lt;code&gt;Integer&lt;/code&gt;, the division must be safe, and the postcondition must hold. Two are proved and one fails.&lt;/p&gt;
+&lt;p&gt;The fix is to add half the distance to &lt;code&gt;low&lt;/code&gt;, so that no step is larger than the answer:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;  result := low + (high - low) / 2
+&lt;/code&gt;&lt;/pre&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;$ nex verify middle.nex
+middle.nex: 0 calls with preconditions
+  proved   0
+
+middle.nex: 1 routine, 4 obligations
+  proved   4
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;There are now four obligations, because there is one more step, and all of them are proved. That is a different kind of statement from &amp;ldquo;all tests pass&amp;rdquo;. It covers every pair of numbers the precondition allows, including the ones nobody will ever think of.&lt;/p&gt;
+&lt;h2 id=&quot;an-old-friend&quot;&gt;An old friend&lt;/h2&gt;
+&lt;p&gt;Two earlier posts used a small bank account as an example:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;class Account
+  note &amp;quot;A bank account that never goes overdrawn.&amp;quot;
+feature
+  balance: Integer
+
+  deposit(amount: Integer)
+    note &amp;quot;Add `amount` to the balance.&amp;quot;
+  require
+    positive: amount &amp;gt; 0
+  do
+    balance := balance + amount
+  ensure
+    increased: balance = old balance + amount
+  end
+
+  withdraw(amount: Integer)
+    note &amp;quot;Take `amount` out of the account.&amp;quot;
+  require
+    positive: amount &amp;gt; 0
+    enough: amount &amp;lt;= balance
+  do
+    balance := balance - amount
+  ensure
+    decreased: balance = old balance - amount
+  end
+
+invariant
+  never_overdrawn: balance &amp;gt;= 0
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;nex check&lt;/code&gt; finds nothing wrong with it. I ran it again for this post: 3,000 calls, no failures. Here is &lt;code&gt;nex verify&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;$ nex verify account.nex
+account.nex: 0 calls with preconditions
+  proved   0
+
+account.nex: 2 routines, 8 obligations
+  proved   7
+  unknown  1
+
+  deposit (Account), line 6
+    line 11   `balance + amount` fits in an Integer
+              Z3 finds it fails when amount is 1, balance is 9223372036854775807
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Seven of the eight are proved. Among them is the one the class exists for: neither method can leave the account overdrawn. The eighth is another overflow, which I had missed in both posts. Nothing stops a deposit that takes the balance past the largest &lt;code&gt;Integer&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;It is reported as &lt;em&gt;unknown&lt;/em&gt; and not &lt;em&gt;failed&lt;/em&gt; because &lt;code&gt;nex verify&lt;/code&gt; calls something failed only after running the code and seeing it break. So far it can do that for functions, but not for methods. Read &amp;ldquo;Z3 finds it fails when&amp;rdquo; as a strong hint, and look at the values. If they could happen, it&amp;rsquo;s a bug.&lt;/p&gt;
+&lt;p&gt;You may decide that no account will ever hold nine quintillion. That&amp;rsquo;s a fair decision and as a decision, it should be written down, as a line to the precondition of &lt;code&gt;deposit&lt;/code&gt;. Now we get all eight as proved:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;  require
+    positive: amount &amp;gt; 0
+    room: amount &amp;lt;= 9223372036854775807 - balance
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3 id=&quot;catching-the-agent&quot;&gt;Catching the agent&lt;/h3&gt;
+&lt;p&gt;In &lt;a href=&quot;when-code-is-cheap.html&quot;&gt;&lt;em&gt;When Code Is Cheap&lt;/em&gt;&lt;/a&gt;, an agent was asked to charge a fee of 1 for every withdrawal. Its change broke the postcondition, so it loosened the postcondition until the program ran:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;  do
+    balance := balance - amount - 1   -- new: a flat fee
+  ensure
+    decreased: balance &amp;lt; old balance
+  end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;nex verify&lt;/code&gt; isn&amp;rsquo;t fooled. The new report has one more entry:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;  withdraw (Account), line 16
+    line 28   invariant never_overdrawn: balance &amp;gt;= 0, where it ends
+              Z3 finds it fails when amount is 1, balance is 1
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Take 1 from an account that holds 1, pay the fee, and the balance is -1. The weaker postcondition is proved. The invariant isn&amp;rsquo;t, because it is no longer true.&lt;/p&gt;
+&lt;h2 id=&quot;when-it-says-unknown&quot;&gt;When it says &amp;ldquo;unknown&amp;rdquo;&lt;/h2&gt;
+&lt;p&gt;The answer &amp;ldquo;unkown&amp;rdquo; is the one you will meet most when you start, so here is a typical case. This function returns the position of the largest number in an array:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;function index_of_largest(items: Array[Integer]): Integer
+require
+  not_empty: items.length &amp;gt; 0
+do
+  from
+    let i := 1
+  until
+    i = items.length
+  do
+    if items.get(i) &amp;gt; items.get(result) then
+      result := i
+    end
+    i := i + 1
+  end
+ensure
+  in_range: 0 &amp;lt;= result and result &amp;lt; items.length
+  largest: across items as x all x &amp;lt;= items.get(result) end
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The code is correct, but the report proves only two of the six obligations, and says this about the last one:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;    line 17   largest: across items as x all x &amp;lt;= items.get(result) end
+              it depends on `result` after some passes of the loop at line 5,
+              which has no invariant: add one that says what each pass keeps true
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;A loop may run any number of times, and the solver can&amp;rsquo;t follow it round and round for ever. It needs to know what stays true from one pass to the next. That&amp;rsquo;s called a &lt;em&gt;loop invariant&lt;/em&gt;, and you already have one in your head when you write a loop. Here it is: &lt;em&gt;&lt;code&gt;result&lt;/code&gt; is the position of the largest number seen so far&lt;/em&gt;. In Nex you write it down, next to a &lt;code&gt;variant&lt;/code&gt;, a number that gets smaller on each pass and so shows that the loop ends:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;  from
+    let i := 1
+  invariant
+    position: 1 &amp;lt;= i and i &amp;lt;= items.length
+    candidate: 0 &amp;lt;= result and result &amp;lt; i
+    so_far: across 0 |..| i - 1 as k all items.get(k) &amp;lt;= items.get(result) end
+  variant
+    items.length - i
+  until
+    i = items.length
+  do
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The line &lt;code&gt;so_far&lt;/code&gt; reads: for every position &lt;code&gt;k&lt;/code&gt; from 0 to &lt;code&gt;i - 1&lt;/code&gt;, the number there is at most the one at &lt;code&gt;result&lt;/code&gt;. With that, there are 21 obligations, and all of them are proved. The function is right for every array that isn&amp;rsquo;t empty, of any length.&lt;/p&gt;
+&lt;p&gt;So &lt;em&gt;unknown&lt;/em&gt; doesn&amp;rsquo;t mean &lt;em&gt;wrong&lt;/em&gt;. It means &amp;ldquo;you know something about this code that you haven&amp;rsquo;t told me yet&amp;rdquo;, or sometimes &amp;ldquo;this uses something I can&amp;rsquo;t follow yet&amp;rdquo;. The contract is still checked whenever the program runs, as it always was.&lt;/p&gt;
+&lt;h2 id=&quot;one-contract-three-uses&quot;&gt;One contract, three uses&lt;/h2&gt;
+&lt;p&gt;This is what I like most about it: nothing new had to be written for &lt;code&gt;middle&lt;/code&gt; or &lt;code&gt;Account&lt;/code&gt;. The contracts were already there.&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;&lt;/th&gt;
+&lt;th&gt;What it tells you&lt;/th&gt;
+&lt;th&gt;What it costs&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;strong&gt;Run the program&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;whether &lt;em&gt;this&lt;/em&gt; call kept its promise&lt;/td&gt;
+&lt;td&gt;nothing more to write&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;strong&gt;&lt;code&gt;nex check&lt;/code&gt;&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;whether thousands of made-up calls kept theirs&lt;/td&gt;
+&lt;td&gt;one command&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;strong&gt;&lt;code&gt;nex verify&lt;/code&gt;&lt;/strong&gt;&lt;/td&gt;
+&lt;td&gt;whether &lt;em&gt;any&lt;/em&gt; call can break one&lt;/td&gt;
+&lt;td&gt;one command, and an invariant for each loop&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;They catch different things. &lt;code&gt;nex check&lt;/code&gt; runs the real code, so it can handle almost anything you write, but it only sees the calls it makes. &lt;code&gt;nex verify&lt;/code&gt; sees every call, but only of code it can follow. Start with &lt;code&gt;nex check&lt;/code&gt;, and use &lt;code&gt;nex verify&lt;/code&gt; on the parts where a mistake would really hurt.&lt;/p&gt;
+&lt;h2 id=&quot;why-now&quot;&gt;Why now&lt;/h2&gt;
+&lt;p&gt;Formal verification is decades old. Languages such as &lt;a href=&quot;https://dafny.org&quot;&gt;Dafny&lt;/a&gt; and &lt;a href=&quot;https://github.com/AdaCore/spark2014&quot;&gt;SPARK&lt;/a&gt; are built around it, and tools such as &lt;a href=&quot;https://www.openjml.org&quot;&gt;OpenJML&lt;/a&gt; and &lt;a href=&quot;https://www.key-project.org&quot;&gt;KeY&lt;/a&gt; bring it to Java. Most programmers have never used any of them, and for a good reason: writing the code was already expensive, and proving it cost more.&lt;/p&gt;
+&lt;p&gt;Models have changed both sides of that. They write code faster than anyone can review it, so the need for a check that doesn&amp;rsquo;t get tired has grown. They are also willing to do the tedious part. An invariant is hard to guess and easy to check, which makes it a good job for a model: if it guesses wrong, the proof simply fails, and nothing false gets through.&lt;/p&gt;
+&lt;p&gt;That leads us to the following way of working:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;We write the contract&lt;/strong&gt;, or read it closely if a model drafted it. This is the part that says what we want.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;The model writes the body&lt;/strong&gt;, and the loop invariants.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;It runs &lt;code&gt;nex verify --strict&lt;/code&gt;&lt;/strong&gt; and reads the report. The report names the line, the clause and often the values that break it, which is much more to go on than &amp;ldquo;it doesn&amp;rsquo;t work&amp;rdquo;. With &lt;code&gt;--strict&lt;/code&gt;, the command exits with status 1 until everything is proved, so an agent or a CI job knows when to stop.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;We review the changes to the contract&lt;/strong&gt;, not every line of the code.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;The last step is the one we can&amp;rsquo;t skip. An agent can always get a clean report by promising less. If the one in the fee example had also changed &lt;code&gt;withdraw&lt;/code&gt; to require &lt;code&gt;amount + 1 &amp;lt;= balance&lt;/code&gt;, &lt;code&gt;nex verify&lt;/code&gt; would have proved the method without complaint. The class would keep its promises, but they would be different promises. A proof says that the code matches the contract. Only we can say that the contract matches what we meant.&lt;/p&gt;
+&lt;h2 id=&quot;limits&quot;&gt;Limits&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;nex verify&lt;/code&gt; is experimental, and there is a lot it doesn&amp;rsquo;t do yet.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;It doesn&amp;rsquo;t follow everything in the language: routines with a &lt;code&gt;rescue&lt;/code&gt;, for example, or what a function held in a variable returns. When it meets something it can&amp;rsquo;t follow, it says so and doesn&amp;rsquo;t guess. Please see the &lt;a href=&quot;../docs/cmd/verify.html#what-is-not-verified&quot;&gt;command reference&lt;/a&gt; for more details.&lt;/li&gt;
+&lt;li&gt;It proves things about your code, not about the world around it: files, the network, or a Java library you call.&lt;/li&gt;
+&lt;li&gt;It assumes that contracts are checked when the program runs. Under &lt;code&gt;--skip-contracts&lt;/code&gt;, a proof tells you less.&lt;/li&gt;
+&lt;li&gt;A proof is only as good as the contract. A function that promises nothing is very easy to prove.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;try-it&quot;&gt;Try it&lt;/h2&gt;
+&lt;p&gt;You need Nex 0.8.5 or later. The first run downloads Z3 (40 MB, once), and after that each example here took between six and ten seconds on my machine. Save &lt;code&gt;middle&lt;/code&gt; from the top of this post as &lt;code&gt;middle.nex&lt;/code&gt;, and run:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-sh&quot;&gt;$ nex verify middle.nex
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Then pick a small function of your own that calculates something, give it a &lt;code&gt;require&lt;/code&gt; and an &lt;code&gt;ensure&lt;/code&gt;, and see what comes back.&lt;/p&gt;
+&lt;p&gt;The &lt;a href=&quot;../docs/cmd/verify.html#try-it&quot;&gt;command reference&lt;/a&gt; has more small programs to try, and &lt;a href=&quot;../docs/programming-with-nex/chapter_25.html#proving-the-contracts&quot;&gt;Chapter 25 of Programming with Nex&lt;/a&gt; introduces proofs next to testing.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Patterns for Services That Stay Up</title>
     <link href="https://schemer.in/nex/blog/reliable-services.html"/>

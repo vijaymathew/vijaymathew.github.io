@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contracts You Can Prove — Nex</title>
+  <meta name="description" content="An introduction to formal verification with contracts and the nex verify command.">
+  <link rel="canonical" href="https://schemer.in/nex/blog/contracts-you-can-prove.html">
+  <meta property="og:site_name" content="Nex">
+  <meta property="og:url" content="https://schemer.in/nex/blog/contracts-you-can-prove.html">
+  <meta property="og:title" content="Contracts You Can Prove — Nex">
+  <meta property="og:description" content="An introduction to formal verification with contracts and the nex verify command.">
+  <meta property="og:image" content="https://schemer.in/nex/assets/social-card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:type" content="article">
+  <meta property="article:published_time" content="2026-12-21">
+  <meta property="article:tag" content="contracts">
+  <meta property="article:tag" content="ai">
+  <meta property="article:tag" content="software-design">
+  <link rel="alternate" type="application/atom+xml" title="The Nex Blog" href="https://schemer.in/nex/blog/feed.xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../site.css">
+  <script src="../site.js"></script>
+  <link rel="icon" href="../assets/icons/nex.svg" type="image/svg+xml">
+  <link rel="icon" href="../assets/icons/nex-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="../assets/icons/nex-180.png">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="../../nex.html"><img src="../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-light="../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-dark="../assets/logo/nex-logo-concept-7-orbit-n-dark.svg" alt="">nex</a>
+    <div class="nav-links">
+      <a href="../tutorial.html">Tutorial</a>
+      <a href="../syntax.html">Syntax</a>
+      <a href="../../nex.html#learn">Learn</a>
+      <a href="../../nex.html#install">Install</a>
+      <a href="../blog/index.html">Blog</a>
+      <a class="gh" href="https://github.com/vijaymathew/nex" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+    <button class="toggle" id="theme" aria-label="Toggle dark mode" title="Toggle theme">🌙</button>
+  </div>
+</nav>
+
+<div class="wrap narrow">
+  <header class="page-head post-head">
+    <span class="eyebrow">// blog</span>
+    <h1>Contracts You Can Prove</h1>
+    <p class="lead">An introduction to formal verification with contracts and the nex verify command.</p>
+    <p class="post-meta"><time datetime="2026-12-21">21 December 2026</time><span>10 min read</span><span class="chips"><a class="chip" href="./tags/contracts.html">contracts</a><a class="chip" href="./tags/ai.html">ai</a><a class="chip" href="./tags/software-design.html">software-design</a></span></p>
+  </header>
+
+  <article class="article prose post">
+<p>Here is a function that finds the point halfway between two positions. It is the kind of small helper a model writes in a second, in the middle of a large PR, that nobody looks at closely:</p>
+<pre><code class="language-nex">function middle(low, high: Integer): Integer
+require
+  ordered: 0 &lt;= low and low &lt;= high
+do
+  result := (low + high) / 2
+ensure
+  between: low &lt;= result and result &lt;= high
+end
+</code></pre>
+<p>The contract says what callers may pass (<code>require</code>) and what they get back (<code>ensure</code>). The code looks right, and the obvious tests agree: <code>middle(2, 9)</code> is 5, and <code>middle(0, 0)</code> is 0. <a href="nex-check.html"><code>nex check</code></a>, which makes up its own tests from the contract, tried it 3,000 times for me and reported no failures.</p>
+<p>Still, it has a bug, and <a href="../docs/cmd/verify.html"><code>nex verify</code></a> finds it:</p>
+<pre><code class="language-text">$ nex verify middle.nex
+middle.nex: 0 calls with preconditions
+  proved   0
+
+middle.nex: 1 routine, 3 obligations
+  proved   2
+  failed   1
+
+  middle, line 1
+    line 5    FAILED  `low + high` fits in an Integer
+              middle(9223372036854775807, 9223372036854775807) breaks it
+</code></pre>
+<p>When <code>low</code> and <code>high</code> are both very large, their sum is too big for an <code>Integer</code>, and the program stops with an arithmetic overflow. The answer would have fitted. The step on the way to it doesn&rsquo;t.</p>
+<p>This is a famous bug. Java&rsquo;s own binary search computed its middle this way, and it lay there <a href="https://research.google/blog/extra-extra-read-all-about-it-nearly-all-binary-searches-and-mergesorts-are-broken/">for about nine years</a> before a program ran into it. The people who wrote and reviewed that code were some of the brightest in this field. Tests didn&rsquo;t help either, because people often don&rsquo;t think of trying numbers that large.</p>
+<h2 id="reasoning-instead-of-trying">Reasoning instead of trying</h2>
+<p>How did <code>nex verify</code> find a call that 3,000 random ones missed? Not by trying more of them. There are far too many pairs of <code>Integer</code>s for that: at a billion a second, it would take far longer than the universe has existed.</p>
+<p>It reasons about the code instead. You already know how to do this. If someone claims that <code>n + n</code> is even for every whole number <code>n</code>, you don&rsquo;t start with 1 and work your way up. You notice that <code>n + n</code> is twice something, and you are done, for all of them at once.</p>
+<p><code>nex verify</code> does the same with a routine and its contract. It turns them into a question of logic: <em>is there any input that the precondition allows, for which something goes wrong?</em> A program called a solver, here <a href="https://github.com/Z3Prover/z3">Z3</a>, looks for the answer. If there is such an input, you get to see it. If the solver can show there is none, the routine is <strong>proved</strong>, and no test could ever break it.</p>
+<p>This is called <em>formal verification</em>. It has a reputation for being difficult, and for being reserved for avionics and cryptography. Doing it for a whole system is difficult. But <code>nex verify</code> puts it within reach of any programmer who can write a contract for a function or a class: asking the question is a single command.</p>
+<p>The report produced by <code>nex verify</code> counts <em>obligations</em>. Each is something that must be true for the routine to work. <code>middle</code> has three: the sum must fit in an <code>Integer</code>, the division must be safe, and the postcondition must hold. Two are proved and one fails.</p>
+<p>The fix is to add half the distance to <code>low</code>, so that no step is larger than the answer:</p>
+<pre><code class="language-nex">  result := low + (high - low) / 2
+</code></pre>
+<pre><code class="language-text">$ nex verify middle.nex
+middle.nex: 0 calls with preconditions
+  proved   0
+
+middle.nex: 1 routine, 4 obligations
+  proved   4
+</code></pre>
+<p>There are now four obligations, because there is one more step, and all of them are proved. That is a different kind of statement from &ldquo;all tests pass&rdquo;. It covers every pair of numbers the precondition allows, including the ones nobody will ever think of.</p>
+<h2 id="an-old-friend">An old friend</h2>
+<p>Two earlier posts used a small bank account as an example:</p>
+<pre><code class="language-nex">class Account
+  note &quot;A bank account that never goes overdrawn.&quot;
+feature
+  balance: Integer
+
+  deposit(amount: Integer)
+    note &quot;Add `amount` to the balance.&quot;
+  require
+    positive: amount &gt; 0
+  do
+    balance := balance + amount
+  ensure
+    increased: balance = old balance + amount
+  end
+
+  withdraw(amount: Integer)
+    note &quot;Take `amount` out of the account.&quot;
+  require
+    positive: amount &gt; 0
+    enough: amount &lt;= balance
+  do
+    balance := balance - amount
+  ensure
+    decreased: balance = old balance - amount
+  end
+
+invariant
+  never_overdrawn: balance &gt;= 0
+end
+</code></pre>
+<p><code>nex check</code> finds nothing wrong with it. I ran it again for this post: 3,000 calls, no failures. Here is <code>nex verify</code>:</p>
+<pre><code class="language-text">$ nex verify account.nex
+account.nex: 0 calls with preconditions
+  proved   0
+
+account.nex: 2 routines, 8 obligations
+  proved   7
+  unknown  1
+
+  deposit (Account), line 6
+    line 11   `balance + amount` fits in an Integer
+              Z3 finds it fails when amount is 1, balance is 9223372036854775807
+</code></pre>
+<p>Seven of the eight are proved. Among them is the one the class exists for: neither method can leave the account overdrawn. The eighth is another overflow, which I had missed in both posts. Nothing stops a deposit that takes the balance past the largest <code>Integer</code>.</p>
+<p>It is reported as <em>unknown</em> and not <em>failed</em> because <code>nex verify</code> calls something failed only after running the code and seeing it break. So far it can do that for functions, but not for methods. Read &ldquo;Z3 finds it fails when&rdquo; as a strong hint, and look at the values. If they could happen, it&rsquo;s a bug.</p>
+<p>You may decide that no account will ever hold nine quintillion. That&rsquo;s a fair decision and as a decision, it should be written down, as a line to the precondition of <code>deposit</code>. Now we get all eight as proved:</p>
+<pre><code class="language-nex">  require
+    positive: amount &gt; 0
+    room: amount &lt;= 9223372036854775807 - balance
+</code></pre>
+<h3 id="catching-the-agent">Catching the agent</h3>
+<p>In <a href="when-code-is-cheap.html"><em>When Code Is Cheap</em></a>, an agent was asked to charge a fee of 1 for every withdrawal. Its change broke the postcondition, so it loosened the postcondition until the program ran:</p>
+<pre><code class="language-nex">  do
+    balance := balance - amount - 1   -- new: a flat fee
+  ensure
+    decreased: balance &lt; old balance
+  end
+</code></pre>
+<p><code>nex verify</code> isn&rsquo;t fooled. The new report has one more entry:</p>
+<pre><code class="language-text">  withdraw (Account), line 16
+    line 28   invariant never_overdrawn: balance &gt;= 0, where it ends
+              Z3 finds it fails when amount is 1, balance is 1
+</code></pre>
+<p>Take 1 from an account that holds 1, pay the fee, and the balance is -1. The weaker postcondition is proved. The invariant isn&rsquo;t, because it is no longer true.</p>
+<h2 id="when-it-says-unknown">When it says &ldquo;unknown&rdquo;</h2>
+<p>The answer &ldquo;unkown&rdquo; is the one you will meet most when you start, so here is a typical case. This function returns the position of the largest number in an array:</p>
+<pre><code class="language-nex">function index_of_largest(items: Array[Integer]): Integer
+require
+  not_empty: items.length &gt; 0
+do
+  from
+    let i := 1
+  until
+    i = items.length
+  do
+    if items.get(i) &gt; items.get(result) then
+      result := i
+    end
+    i := i + 1
+  end
+ensure
+  in_range: 0 &lt;= result and result &lt; items.length
+  largest: across items as x all x &lt;= items.get(result) end
+end
+</code></pre>
+<p>The code is correct, but the report proves only two of the six obligations, and says this about the last one:</p>
+<pre><code class="language-text">    line 17   largest: across items as x all x &lt;= items.get(result) end
+              it depends on `result` after some passes of the loop at line 5,
+              which has no invariant: add one that says what each pass keeps true
+</code></pre>
+<p>A loop may run any number of times, and the solver can&rsquo;t follow it round and round for ever. It needs to know what stays true from one pass to the next. That&rsquo;s called a <em>loop invariant</em>, and you already have one in your head when you write a loop. Here it is: <em><code>result</code> is the position of the largest number seen so far</em>. In Nex you write it down, next to a <code>variant</code>, a number that gets smaller on each pass and so shows that the loop ends:</p>
+<pre><code class="language-nex">  from
+    let i := 1
+  invariant
+    position: 1 &lt;= i and i &lt;= items.length
+    candidate: 0 &lt;= result and result &lt; i
+    so_far: across 0 |..| i - 1 as k all items.get(k) &lt;= items.get(result) end
+  variant
+    items.length - i
+  until
+    i = items.length
+  do
+</code></pre>
+<p>The line <code>so_far</code> reads: for every position <code>k</code> from 0 to <code>i - 1</code>, the number there is at most the one at <code>result</code>. With that, there are 21 obligations, and all of them are proved. The function is right for every array that isn&rsquo;t empty, of any length.</p>
+<p>So <em>unknown</em> doesn&rsquo;t mean <em>wrong</em>. It means &ldquo;you know something about this code that you haven&rsquo;t told me yet&rdquo;, or sometimes &ldquo;this uses something I can&rsquo;t follow yet&rdquo;. The contract is still checked whenever the program runs, as it always was.</p>
+<h2 id="one-contract-three-uses">One contract, three uses</h2>
+<p>This is what I like most about it: nothing new had to be written for <code>middle</code> or <code>Account</code>. The contracts were already there.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>What it tells you</th>
+<th>What it costs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Run the program</strong></td>
+<td>whether <em>this</em> call kept its promise</td>
+<td>nothing more to write</td>
+</tr>
+<tr>
+<td><strong><code>nex check</code></strong></td>
+<td>whether thousands of made-up calls kept theirs</td>
+<td>one command</td>
+</tr>
+<tr>
+<td><strong><code>nex verify</code></strong></td>
+<td>whether <em>any</em> call can break one</td>
+<td>one command, and an invariant for each loop</td>
+</tr>
+</tbody>
+</table>
+<p>They catch different things. <code>nex check</code> runs the real code, so it can handle almost anything you write, but it only sees the calls it makes. <code>nex verify</code> sees every call, but only of code it can follow. Start with <code>nex check</code>, and use <code>nex verify</code> on the parts where a mistake would really hurt.</p>
+<h2 id="why-now">Why now</h2>
+<p>Formal verification is decades old. Languages such as <a href="https://dafny.org">Dafny</a> and <a href="https://github.com/AdaCore/spark2014">SPARK</a> are built around it, and tools such as <a href="https://www.openjml.org">OpenJML</a> and <a href="https://www.key-project.org">KeY</a> bring it to Java. Most programmers have never used any of them, and for a good reason: writing the code was already expensive, and proving it cost more.</p>
+<p>Models have changed both sides of that. They write code faster than anyone can review it, so the need for a check that doesn&rsquo;t get tired has grown. They are also willing to do the tedious part. An invariant is hard to guess and easy to check, which makes it a good job for a model: if it guesses wrong, the proof simply fails, and nothing false gets through.</p>
+<p>That leads us to the following way of working:</p>
+<ol>
+<li><strong>We write the contract</strong>, or read it closely if a model drafted it. This is the part that says what we want.</li>
+<li><strong>The model writes the body</strong>, and the loop invariants.</li>
+<li><strong>It runs <code>nex verify --strict</code></strong> and reads the report. The report names the line, the clause and often the values that break it, which is much more to go on than &ldquo;it doesn&rsquo;t work&rdquo;. With <code>--strict</code>, the command exits with status 1 until everything is proved, so an agent or a CI job knows when to stop.</li>
+<li><strong>We review the changes to the contract</strong>, not every line of the code.</li>
+</ol>
+<p>The last step is the one we can&rsquo;t skip. An agent can always get a clean report by promising less. If the one in the fee example had also changed <code>withdraw</code> to require <code>amount + 1 &lt;= balance</code>, <code>nex verify</code> would have proved the method without complaint. The class would keep its promises, but they would be different promises. A proof says that the code matches the contract. Only we can say that the contract matches what we meant.</p>
+<h2 id="limits">Limits</h2>
+<p><code>nex verify</code> is experimental, and there is a lot it doesn&rsquo;t do yet.</p>
+<ul>
+<li>It doesn&rsquo;t follow everything in the language: routines with a <code>rescue</code>, for example, or what a function held in a variable returns. When it meets something it can&rsquo;t follow, it says so and doesn&rsquo;t guess. Please see the <a href="../docs/cmd/verify.html#what-is-not-verified">command reference</a> for more details.</li>
+<li>It proves things about your code, not about the world around it: files, the network, or a Java library you call.</li>
+<li>It assumes that contracts are checked when the program runs. Under <code>--skip-contracts</code>, a proof tells you less.</li>
+<li>A proof is only as good as the contract. A function that promises nothing is very easy to prove.</li>
+</ul>
+<h2 id="try-it">Try it</h2>
+<p>You need Nex 0.8.5 or later. The first run downloads Z3 (40 MB, once), and after that each example here took between six and ten seconds on my machine. Save <code>middle</code> from the top of this post as <code>middle.nex</code>, and run:</p>
+<pre><code class="language-sh">$ nex verify middle.nex
+</code></pre>
+<p>Then pick a small function of your own that calculates something, give it a <code>require</code> and an <code>ensure</code>, and see what comes back.</p>
+<p>The <a href="../docs/cmd/verify.html#try-it">command reference</a> has more small programs to try, and <a href="../docs/programming-with-nex/chapter_25.html#proving-the-contracts">Chapter 25 of Programming with Nex</a> introduces proofs next to testing.</p>
+  </article>
+
+  <div class="post-foot">
+  <div class="next-cards">
+    <h2>Keep reading</h2>
+    <a class="next-card" href="./reliable-services.html"><small>older</small><b>Patterns for Services That Stay Up</b><span>11 December 2026</span></a>
+    <a class="next-card" href="./index.html"><small>blog</small><b>All posts</b><span>Everything, newest first.</span></a>
+  </div>
+  <section class="comments" id="comments">
+    <h2>Comments</h2>
+    <p>Questions, corrections, a better way to do it? <a href="https://github.com/vijaymathew/nex/discussions/new?category=general&title=Contracts%20You%20Can%20Prove" target="_blank" rel="noopener">Start a discussion on GitHub →</a></p>
+  </section>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span class="mono">nex</span>
+    <a href="https://github.com/vijaymathew/nex">GitHub</a>
+    <a href="../tutorial.html">Tutorial</a>
+    <a href="../syntax.html">Syntax</a>
+    <a href="../blog/index.html">Blog</a>
+    <a href="../blog/feed.xml">Feed</a>
+    <span class="r">by <a href="../../index.html">Vijay Mathew</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
