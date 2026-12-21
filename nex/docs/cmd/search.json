@@ -14,7 +14,7 @@
   "href": "index.html#contents",
   "title": "Nex Command Reference",
   "section": "Contents",
-  "text": "Contents\nRunning a Program\n: \nnex FILE\nThe REPL\n: \nnex\n, \nnex repl\nCompiling\n: \nnex compile jvm\nTesting Against Contracts\n: \nnex check\nFormatting\n: \nnex format\nGenerating Documentation\n: \nnex doc\nEvaluating a Snippet\n: \nnex eval\nOther Commands\n: \nnex lsp\n, \nnex help\n, \nnex version\nThe Launcher and its Environment\n: \n--classpath\n,\n  \nNEX_HOME\n, \nJAVA_HOME\n, \nJ_OPTIONS",
+  "text": "Contents\nRunning a Program\n: \nnex FILE\nThe REPL\n: \nnex\n, \nnex repl\nCompiling\n: \nnex compile jvm\nTesting Against Contracts\n: \nnex check\nVerifying Contracts\n: \nnex verify\n (experimental)\nFormatting\n: \nnex format\nGenerating Documentation\n: \nnex doc\nEvaluating a Snippet\n: \nnex eval\nOther Commands\n: \nnex lsp\n, \nnex help\n, \nnex version\nThe Launcher and its Environment\n: \n--classpath\n,\n  \nNEX_HOME\n, \nJAVA_HOME\n, \nJ_OPTIONS",
   "crumbs": [
    "Nex Command Reference"
   ]
@@ -24,7 +24,7 @@
   "href": "index.html#summary",
   "title": "Nex Command Reference",
   "section": "Summary",
-  "text": "Summary\nnex                                   Start the REPL\nnex FILE [options] [program-args]     Run a program\nnex compile jvm FILE [output-dir]     Compile a program to a JAR\nnex check FILE [options]              Test a file's classes against their contracts\nnex format FILE|DIR                   Format source files in place\nnex doc FILE|DIR [output]             Generate Markdown documentation\nnex eval CODE                         Run a snippet of Nex code\nnex lsp                               Start the language server\nnex help                              Show the help message\nnex version                           Show the Nex version",
+  "text": "Summary\nnex                                   Start the REPL\nnex FILE [options] [program-args]     Run a program\nnex compile jvm FILE [output-dir]     Compile a program to a JAR\nnex check FILE [options]              Test a file's classes against their contracts\nnex verify FILE [options]             Prove that calls and routines keep their contracts\nnex format FILE|DIR                   Format source files in place\nnex doc FILE|DIR [output]             Generate Markdown documentation\nnex eval CODE                         Run a snippet of Nex code\nnex lsp                               Start the language server\nnex help                              Show the help message\nnex version                           Show the Nex version",
   "crumbs": [
    "Nex Command Reference"
   ]
@@ -74,7 +74,7 @@
   "href": "run.html#skip-contracts",
   "title": "Running a Program",
   "section": "--skip-contracts",
-  "text": "--skip-contracts\nTurns \nrequire\n, \nensure\n, class \ninvariant\n and loop \ninvariant\n and\nvariant\n checks into no-ops. A bare \nassert\n still runs. This option is\nmeant for a trusted build where speed matters. It is risky wherever input\nis untrusted or bugs may remain.",
+  "text": "--skip-contracts\nTurns \nrequire\n, \nensure\n, class \ninvariant\n and loop \ninvariant\n and\nvariant\n checks into no-ops. A bare \nassert\n still runs. This option is\nmeant for a trusted build where speed matters. It is risky wherever input\nis untrusted or bugs may remain.\nA call that can clearly never meet a precondition is normally a\ntype error. It is accepted with this option, since the precondition is not\nchecked. Refinement types are still checked, both by the type checker and\nwhen the program runs.",
   "crumbs": [
    "Running a Program"
   ]
@@ -214,7 +214,7 @@
   "href": "compile.html#skip-contracts",
   "title": "Compiling",
   "section": "--skip-contracts",
-  "text": "--skip-contracts\nCompiles \nrequire\n, \nensure\n, class \ninvariant\n and loop \ninvariant\n and\nvariant\n checks to nothing. A bare \nassert\n still runs. This option is for a\ntrusted release build where speed matters. It is risky wherever input is\nuntrusted or bugs may remain.",
+  "text": "--skip-contracts\nCompiles \nrequire\n, \nensure\n, class \ninvariant\n and loop \ninvariant\n and\nvariant\n checks to nothing. A bare \nassert\n still runs. This option is for a\ntrusted release build where speed matters. It is risky wherever input is\nuntrusted or bugs may remain.\nA call that can clearly never meet a precondition is normally a\ntype error. It is accepted with this option, since the precondition is not\nchecked. Refinement types are still checked, both by the type checker and\nwhen the program runs.",
   "crumbs": [
    "Compiling"
   ]
@@ -264,7 +264,7 @@
   "href": "check.html#what-counts-as-a-failure",
   "title": "Testing Against Contracts",
   "section": "What counts as a failure",
-  "text": "What counts as a failure\nThe contracts decide each call's outcome:\nA call whose own precondition does not hold is the checker's mistake. It\n  is dropped and counted as rejected.\nOnce the precondition has held, the routine is responsible for what\n  happens. A broken postcondition, class invariant, \nassert\n, loop invariant\n  or loop variant is a failure. So is a broken precondition of a routine it\n  calls, a crash (a void value, an index out of range, a division by zero, a\n  stack overflow), and a call that does not return within the time limit.\nAn exception the routine raises itself, with \nraise\n, is how it reports\n  an error. It is noted, not counted, unless \n--strict\n is given.\nA value outside a refinement type (\ndeclare type Quantity = Integer where\n  n: n > 0\n) passed to a parameter of that type is a bad input, like a\n  broken precondition, and is dropped.\nA failure is reported once, however many routines lead to it. A broken\ncontract is told apart by the contract (its kind, label and routine). A\ncrash or a hang is told apart by the routine called and the kind of\nfailure.",
+  "text": "What counts as a failure\nThe contracts decide each call's outcome:\nA call whose own precondition does not hold is the checker's mistake. It\n  is dropped and counted as rejected.\nOnce the precondition has held, the routine is responsible for what\n  happens. A broken postcondition, class invariant, \nassert\n, loop invariant\n  or loop variant is a failure. So is a broken precondition of a routine it\n  calls, a crash (a void value, an index out of range, a division by zero, a\n  stack overflow), and a call that does not return within the time limit.\nAn exception the routine raises itself, with \nraise\n, is how it reports\n  an error. It is noted, not counted, unless \n--strict\n is given.\nA value outside a refinement type (\ndeclare type Quantity = Integer where\n  n: n > 0\n) passed to a parameter of that type is a bad input, like a\n  broken precondition, and is dropped.\nA call that would wait for ever on a channel, a \nreceive\n from an empty\n  one or a \nsend\n to a full one, is dropped too, and counted apart as\n  \"would wait for ever on a channel\". During a check no other task runs\n  that could send or receive, so the call waits for nothing: the checker\n  says so at once rather than when the time limit runs out. A \nreceive(ms)\n  or \nsend(v, ms)\n gives its timeout result (\nnil\n, \nfalse\n) at once, as\n  it would after waiting.\nA failure is reported once, however many routines lead to it. A broken\ncontract is told apart by the contract (its kind, label and routine). A\ncrash or a hang is told apart by the routine called and the kind of\nfailure.",
   "crumbs": [
    "Testing Against Contracts"
   ]
@@ -274,7 +274,7 @@
   "href": "check.html#what-is-tested",
   "title": "Testing Against Contracts",
   "section": "What is tested",
-  "text": "What is tested\nEach class \nFILE\n declares, other than deferred classes. Its public\n  routines are called, inherited ones included, and its objects are made\n  with each of its creation procedures. A class with no creation procedure\n  is made with \ncreate C\n.\nFILE\n's free functions, as one more unit.\nClasses in files that \nFILE\n interns are used to make arguments, but not\n  tested themselves.\nA generic class is tested as one instantiation. Each generic parameter is\nInteger\n, or the program class it is constrained by:\nStack[Integer]\n, \nSorted_List[Person]\n.\nA routine is not called, and the report says why, when:\nit may reach outside the program: use files, the network, the clock,\n  random numbers, the console, tasks or channels, call \nsleep\n or \nexit\n, or\n  run host code in a \nwith\n block. This is read from the routine's text and\n  from the routines it calls, so a routine that calls one of these is not\n  called either. Calls are followed by name, so a routine that calls a\n  harmless routine sharing a name with one of these is not called either.\n  \n--allow-effects\n calls them all anyway.\na parameter has a type no value can be made for: a bare \nFunction\n, a\n  \nFunction(...)\n type whose result no generated function can give, or a\n  built-in class other than the scalar and collection types.",
+  "text": "What is tested\nEach class \nFILE\n declares, other than deferred classes. Its public\n  routines are called, inherited ones included, and its objects are made\n  with each of its creation procedures. A class with no creation procedure\n  is made with \ncreate C\n.\nFILE\n's free functions, as one more unit, with its lemmas\n  (\nLemmas\n). A lemma is called as a test of what it\n  states: its body never runs, but its \nrequire\n and \nensure\n are checked,\n  at each call of it, in a test or in a routine that calls it. So a false\n  lemma, or a routine that calls one where its precondition does not hold,\n  is a failure, though a run of the program never checks either.\nClasses in files that \nFILE\n interns are used to make arguments, but not\n  tested themselves.\nA generic class is tested as one instantiation. Each generic parameter is\nInteger\n, or the program class it is constrained by:\nStack[Integer]\n, \nSorted_List[Person]\n.\nA routine is not called, and the report says why, when:\nit may reach outside the program: use files, the network, the clock,\n  random numbers, the console, tasks or channels, call \nsleep\n or \nexit\n, or\n  run host code in a \nwith\n block. This is read from the routine's text and\n  from the routines it calls, so a routine that calls one of these is not\n  called either. Calls are followed by name, so a routine that calls a\n  harmless routine sharing a name with one of these is not called either.\n  \n--allow-effects\n calls them all anyway.\na parameter has a type no value can be made for: a bare \nFunction\n, a\n  \nFunction(...)\n type whose result no generated function can give, or a\n  built-in class other than the scalar and collection types, \nChannel\n,\n  \nTask\n and the atomics.",
   "crumbs": [
    "Testing Against Contracts"
   ]
@@ -284,7 +284,7 @@
   "href": "check.html#generated-arguments",
   "title": "Testing Against Contracts",
   "section": "Generated arguments",
-  "text": "Generated arguments\nType\nValues\nInteger\nMostly small, sometimes extreme; often a number the program itself contains, or the value of an integer field or the size of a collection field of the object being called, each with its neighbours\nInteger16\n, \nInteger32\n, \nByte\nSmall values and the limits of the type\nReal\nZero, small and large values, fractions\nBoolean\ntrue\n, \nfalse\nChar\nLetters, digits, space, punctuation\nString\nEmpty, short, with spaces, quotes and non-ASCII characters, and strings the program itself contains\nArray\n, \nSet\n, \nMap\nZero to three elements of the element type\nA program class\nAn object made earlier in the sequence, or a new one made with a creation procedure of the class or of a class that inherits from it\n?T\nSometimes \nnil\nFunction(...)\nOne of a few \nfn\ns that fit the type (see below)\nAny\nAn \nInteger\n or a \nString\nA function argument is an \nfn\n that does nothing, for a procedure type. For\na function type it returns a constant of the result type, one of its\nparameters, or a little computed from them, such as \na + 1\n, \na > 0\n,\na - b\n or \na.length - b.length\n:\nlet r1 := o1.apply_twice(fn (a: Integer): Integer do result := 0 end, 1)",
+  "text": "Generated arguments\nType\nValues\nInteger\nMostly small, sometimes extreme; often a number the program itself contains, or the value of an integer field or the size of a collection field of the object being called, each with its neighbours\nInteger16\n, \nInteger32\n, \nByte\nSmall values and the limits of the type\nReal\nZero, small and large values, fractions\nBoolean\ntrue\n, \nfalse\nChar\nLetters, digits, space, punctuation\nString\nEmpty, short, with spaces, quotes and non-ASCII characters, and strings the program itself contains\nArray\n, \nSet\n, \nMap\nZero to three elements of the element type\nA program class\nAn object made earlier in the sequence, or a new one made with a creation procedure of the class or of a class that inherits from it\n?T\nSometimes \nnil\nFunction(...)\nOne of a few \nfn\ns that fit the type (see below)\nAny\nAn \nInteger\n or a \nString\nChannel[T]\nAn empty buffered channel of capacity 1, 2 or 4: \ncreate Channel[T].with_capacity(2)\nTask\n, \nTask[T]\nA task that has finished, with a generated result: \nspawn do result := 3 end\nAtomic_Integer\n, \nAtomic_Integer64\n, \nAtomic_Boolean\n, \nAtomic_Reference[T]\nOne holding a generated value (\nnil\n sometimes, for \nAtomic_Reference\n)\nA function argument is an \nfn\n that does nothing, for a procedure type. For\na function type it returns a constant of the result type, one of its\nparameters, or a little computed from them, such as \na + 1\n, \na > 0\n,\na - b\n or \na.length - b.length\n:\nlet r1 := o1.apply_twice(fn (a: Integer): Integer do result := 0 end, 1)",
   "crumbs": [
    "Testing Against Contracts"
   ]
@@ -347,6 +347,376 @@
   "text": "Exit status\n0: no failures found.\n1: at least one failure found.\n2: \nFILE\n could not be checked: a syntax or type error, or it could not\n  be compiled.",
   "crumbs": [
    "Testing Against Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html",
+  "href": "verify.html",
+  "title": "Verifying Contracts",
+  "section": "",
+  "text": "nex verify FILE [options]\nExperimental.\n This is part of the work described in\nStatic contracts\n. What it can prove will\ngrow, and its report may change.\nShows, for every input and without running the program, which calls in\nFILE\n meet their callee's precondition, and which routines keep their own\ncontracts and raise nothing on the way, such as an overflow. Where\nnex check\n runs the code to look for a failing example,\nnex verify\n reads it and shows that there is none.\nfunction percent(part, whole: Integer): Integer\nrequire\n  whole_positive: whole > 0\ndo\n  result := part * 100 / whole\nend\nfunction pick(items: Array[Integer], i: Integer): Integer\nrequire\n  in_range: i < items.length\ndo\n  result := items.get(i)\nend\nfunction report(items: Array[Integer], total, count, i: Integer)\ndo\n  print(percent(total, count))\n  if count > 0 then\n    print(percent(total, count))\n  end\n  print(pick(items, i))\nend\n$ nex verify report.nex\nreport.nex: 3 calls with preconditions\n  proved   1\n  failed   1\n  unknown  1\n  line 17   percent(total, count)  FAILED  whole_positive: whole > 0\n            whole is count, which can be any Integer here; Z3 finds it fails when count is -992, and report([], 0, -992, 0) breaks it\n  line 21   pick(items, i)         in_range: i < items.length\n            nothing here shows that i < items.length holds; an `if` or a `require` that checks it would prove the call\nA proof assumes that the routine making the call was itself called with\nits precondition met. That is checked when the program runs, but not\nunder --skip-contracts.\nreport.nex: 2 routines, 3 obligations\n  proved   1\n  failed   2\n  percent, line 1\n    line 5    FAILED  `part * 100` fits in an Integer\n              percent(92233720368547759, 1) breaks it\n  pick, line 8\n    line 12   FAILED  `items.get(i)` is within the array\n              pick([], -1) breaks it\nThe first part is about \ncalls\n, and the second about the\nroutines\n themselves, which needs \nZ3\n. \npick\nfails because its precondition allows a negative \ni\n.\nTo see it at work, start with \nTry it\n. The rest of this page says\nin detail what \nnex verify\n can prove.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#try-it",
+  "href": "verify.html#try-it",
+  "title": "Verifying Contracts",
+  "section": "Try it",
+  "text": "Try it\nEach program below is complete. Save it under the name given, and run \nnex\nverify\n on it. The first run downloads Z3, once (see \nWhere Z3 comes\nfrom\n).",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#an-overflow-nobody-spots",
+  "href": "verify.html#an-overflow-nobody-spots",
+  "title": "Verifying Contracts",
+  "section": "An overflow nobody spots",
+  "text": "An overflow nobody spots\nmiddle.nex\n finds the point halfway between two positions, as a binary\nsearch does:\nfunction middle(low, high: Integer): Integer\nrequire\n  ordered: 0 <= low and low <= high\ndo\n  result := (low + high) / 2\nensure\n  between: low <= result and result <= high\nend\n$ nex verify middle.nex\nmiddle.nex: 0 calls with preconditions\n  proved   0\nmiddle.nex: 1 routine, 3 obligations\n  proved   2\n  failed   1\n  middle, line 1\n    line 5    FAILED  `low + high` fits in an Integer\n              middle(9223372036854775807, 9223372036854775807) breaks it\nAn \nobligation\n is something that must be true for the routine to work.\nThis one has three: that \nlow + high\n fits in an \nInteger\n, and the two\nhalves of the work after it, the division and the postcondition. The last\ntwo are proved. The first fails, and the report gives a call that shows it.\nFew tests would try numbers that large.\nAdd half the distance instead, and everything is proved:\n  result := low + (high - low) / 2\nmiddle.nex: 1 routine, 4 obligations\n  proved   4",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#a-precondition-nobody-wrote",
+  "href": "verify.html#a-precondition-nobody-wrote",
+  "title": "Verifying Contracts",
+  "section": "A precondition nobody wrote",
+  "text": "A precondition nobody wrote\nclamp.nex\n keeps a number within bounds:\nfunction clamp(x, low, high: Integer): Integer\ndo\n  if x < low then\n    result := low\n  elseif x > high then\n    result := high\n  else\n    result := x\n  end\nensure\n  in_range: low <= result and result <= high\nend\nThe code is what most people would write, and the report still finds a call\nthat breaks the promise:\n  clamp, line 1\n    line 11   FAILED  in_range: low <= result and result <= high\n              clamp(-1, 0, -1) breaks it\nThe bounds are the wrong way round: nothing is both at least 0 and at most\n-1. The routine cannot keep its promise for such a call, so it should not\naccept one. Say so, and it is proved:\nfunction clamp(x, low, high: Integer): Integer\nrequire\n  ordered: low <= high\ndo",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#a-call-that-may-break-a-rule",
+  "href": "verify.html#a-call-that-may-break-a-rule",
+  "title": "Verifying Contracts",
+  "section": "A call that may break a rule",
+  "text": "A call that may break a rule\nscores.nex\n runs, and prints \n\"Ada: 91\"\n. But is every call of \nbest\n safe?\nfunction best(scores: Array[Integer]): Integer\nrequire\n  not_empty: scores.length > 0\ndo\n  result := scores.get(0)\n  across scores as s do\n    result := result.max(s)\n  end\nend\nfunction report(name: String, scores: Array[Integer])\ndo\n  let top := best(scores)\n  print(name + \": \" + top.to_string)\nend\nreport(\"Ada\", [72, 91])\nscores.nex: 1 call with preconditions\n  proved   0\n  unknown  1\n  line 13   best(scores)  not_empty: scores.length > 0\n            nothing here shows that scores.length > 0 holds; an `if` or a `require` that checks it would prove the call\nreport\n can be called with no scores, and \nbest\n cannot. The answer is\nunknown\n, not \nfailed\n: \nreport\n prints, so \nnex verify\n does not run it to\nmake sure. The reason says what would settle it. Check first, and the call\nis proved:\n  if scores.length > 0 then\n    let top := best(scores)\n    print(name + \": \" + top.to_string)\n  end",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#a-key-that-may-be-missing",
+  "href": "verify.html#a-key-that-may-be-missing",
+  "title": "Verifying Contracts",
+  "section": "A key that may be missing",
+  "text": "A key that may be missing\nstock.nex\n takes some of an item, or as many as there are:\nfunction take(stock: Map[String, Integer], item: String, wanted: Integer): Integer\nrequire\n  wanted_some: wanted > 0\ndo\n  result := wanted.min(stock.get(item))\nensure\n  no_more: result <= wanted\nend\n  take, line 1\n    line 5    `stock.get(item)` gets a key the map holds\n              Z3 finds it fails when item is \"\", wanted is 1; take has a parameter of a type nex verify does not run\nNothing says the map holds \nitem\n, and \nget\n raises when it does not. With\na check, both obligations are proved:\n  if stock.contains_key(item) then\n    result := wanted.min(stock.get(item))\n  end",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#a-class-that-must-stay-valid",
+  "href": "verify.html#a-class-that-must-stay-valid",
+  "title": "Verifying Contracts",
+  "section": "A class that must stay valid",
+  "text": "A class that must stay valid\nAn \nAccount\n promises, in its invariant, never to be overdrawn:\nclass Account\n  create\n    make(opening: Integer)\n    require\n      not_negative: opening >= 0\n    do\n      balance := opening\n    end\n  feature\n    balance: Integer\n    withdraw(amount: Integer)\n    require\n      positive: amount > 0\n    do\n      balance := balance - amount\n    ensure\n      taken: balance = old balance - amount\n    end\n  invariant\n    never_overdrawn: balance >= 0\nend\n  withdraw (Account), line 11\n    line 20   invariant never_overdrawn: balance >= 0, where it ends\n              Z3 finds it fails when amount is 1, balance is 0\nThe constructor keeps the invariant, but \nwithdraw\n does not: nothing stops\nit taking 1 from an empty account. The missing rule belongs in its\nprecondition, and with it all five obligations are proved:\n    require\n      positive: amount > 0\n      enough: amount <= balance",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#a-loop-and-its-invariant",
+  "href": "verify.html#a-loop-and-its-invariant",
+  "title": "Verifying Contracts",
+  "section": "A loop and its invariant",
+  "text": "A loop and its invariant\nA loop may run any number of times, so a proof needs to know what stays\ntrue from one pass to the next. That is its invariant. Without one, little\nis known after the loop:\nfunction contains(items: Array[Integer], target: Integer): Boolean\ndo\n  from\n    let i := 0\n  until\n    i = items.length or result\n  do\n    result := items.get(i) = target\n    i := i + 1\n  end\nensure\n  found: result implies across items as x some x = target end\n  absent: not result implies across items as x all x /= target end\nend\n  contains, line 1\n    line 8    `items.get(i)` is within the array\n              it depends on `i` after some passes of the loop at line 3, which has no invariant: add one that says what each pass keeps true\n    line 12   found: result implies across items as x some x = target end\n              it depends on `result` after some passes of the loop at line 3, which has no invariant: add one that says what each pass keeps true\n    line 13   absent: not result implies across items as x all x /= target end\n              it depends on `result` after some passes of the loop at line 3, which has no invariant: add one that says what each pass keeps true\n    line 3: this loop has no invariant, so after it nothing is known of result but that `until` holds\n    line 3: this loop has no variant, so nothing shows it ends\nSay what each pass keeps true, for the positions already looked at, and\nwhat gets smaller:\nfunction contains(items: Array[Integer], target: Integer): Boolean\ndo\n  from\n    let i := 0\n  invariant\n    in_range: 0 <= i and i <= items.length\n    seen: result implies across 0 |..| i - 1 as k some items.get(k) = target end\n    not_seen: not result implies across 0 |..| i - 1 as k all items.get(k) /= target end\n  variant\n    items.length - i\n  until\n    i = items.length or result\n  do\n    result := items.get(i) = target\n    i := i + 1\n  end\nensure\n  found: result implies across items as x some x = target end\n  absent: not result implies across items as x all x /= target end\nend\nAll 21 obligations are proved: the search is right for every array and\nevery target, and it always ends. For a loop over every element, \nacross\n... after\n is often shorter:\nfunction largest(items: Array[Integer]): Integer\nrequire\n  not_empty: items.length > 0\ndo\n  result := items.get(0)\n  across items as item after seen\n  invariant\n    so_far: across seen as x all x <= result end\n  do\n    if item > result then\n      result := item\n    end\n  end\nensure\n  upper: across items as x all x <= result end\nend",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#a-recursion-that-must-end",
+  "href": "verify.html#a-recursion-that-must-end",
+  "title": "Verifying Contracts",
+  "section": "A recursion that must end",
+  "text": "A recursion that must end\nA \nvariant\n says what gets smaller at each recursive call:\nfunction gcd(a, b: Integer): Integer\nrequire\n  positive: a > 0 and b >= 0\nvariant\n  b\ndo\n  if b = 0 then\n    result := a\n  else\n    result := gcd(b, a % b)\n  end\nensure\n  positive: result > 0\nend\nEverything here is proved, so \ngcd\n ends for every call its precondition\nallows. Now swap the arguments of the recursive call, a slip that is easy\nto make: \ngcd(a % b, b)\n. The report shows both things it breaks:\ngcd.nex: 1 call with preconditions\n  proved   0\n  failed   1\n  line 10   gcd(a % b, b)  FAILED  positive: a > 0 and b >= 0\n            a is a % b, which is from 0 to 9223372036854775806 here; b is 1 or more here; Z3 finds it fails when a is 1000, b is 1000, and gcd(1000, 1000) breaks it\ngcd.nex: 1 routine, 3 obligations\n  proved   2\n  failed   1\n  gcd, line 1\n    line 10   FAILED  the recursion ends: `gcd(a % b, b)` makes the variant of gcd smaller, and not below 0\n              gcd(999, 1000) breaks it",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#checking-code-an-assistant-wrote",
+  "href": "verify.html#checking-code-an-assistant-wrote",
+  "title": "Verifying Contracts",
+  "section": "Checking code an assistant wrote",
+  "text": "Checking code an assistant wrote\nA contract is a good way to say what you want from an AI assistant, and\nnex verify\n a quick way to find out whether you got it:\nWrite the header and the contract yourself, or read them closely if you\n   did not. A proof is only as good as the contract: \nclamp\n would also be\n   proved if it always returned \nlow\n.\nLet the assistant write the body.\nRun \nnex verify --strict FILE\n, and give the assistant the report. It\n   names the line, the clause and, where there is one, a call that breaks\n   it, which is more to go on than \"it does not work\".\nRepeat until the command ends with status 0.\nKeep an eye on the contract while this goes on. An assistant can make a\nreport clean by weakening the \nensure\n or by asking for more in the\nrequire\n, so a change to either is yours to approve.\n--strict\n counts what is unknown as well as what failed, which makes the\ncommand fit for a build script. For what stays unknown, use \nnex\ncheck\n and tests.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#what-it-proves",
+  "href": "verify.html#what-it-proves",
+  "title": "Verifying Contracts",
+  "section": "What it proves",
+  "text": "What it proves\nEach call of a routine with a \nrequire\n is checked against it. A call is:\nproved\n when every clause of the precondition holds for every value\n  its arguments may have there;\nfailed\n when one clause holds for none of them, so the call always\n  fails, or when Z3 finds values that break it and running the routine\n  the call is in with them breaks it at this call (see \nRunning what Z3\n  finds\n);\nunknown\n otherwise. Each clause not proved is listed, with the reason.\nWhat is known of an argument comes from the code around the call:\nthe routine's own \nrequire\n;\nthe conditions of \nif\n, \nelseif\n and \nwhen\n, and the left side of \nand\n  and \nimplies\n: \nif b /= 0 then\n proves a call that requires \nb /= 0\n;\na guard: after \nif n <= 0 then raise \"...\" end\n, \nn\n is positive;\na loop: its body runs only while the \nuntil\n condition is false, and the\n  code after it knows the condition is true;\na refinement type: a \nq: Quantity\n (\nInteger where n: n > 0\n) is positive;\nthe value a \nlet\n or an assignment gave a variable: after \nlet size :=\n  10\n, \nsize\n is 10.\nThe same holds for a \nString\n: what is known of one is its value, when it\nis one of a few, or else its length, and the values it cannot be. So\ninside \nif name /= \"\" then\n, a call requiring \nname.length > 0\n is proved,\nand so is one requiring \ns.length >= 3\n given \nt + \"!!!\"\n, whatever \nt\nis. Lengths are counted in characters, as \nlength\n counts them.\nA \nReal\n is known as the numbers it may be between, and whether it may be\nNaN\n. Every comparison with \nNaN\n is false, so a comparison that holds\nrules \nNaN\n out, and one that fails does not: inside \nif x > 0.0 then\n, a\ncall requiring \nx >= 0.0\n is proved, but inside \nif not (x < 0.0) then\nit is unknown, since \nx\n may be \nNaN\n there. Arithmetic follows the\ndoubles: \nx - 1.0\n of an \nx\n above 1.0 is positive, a divisor that may be\nzero gives an infinity or \nNaN\n, and nothing raises.\nA condition the code has already checked is known too. Inside \nif\nis_cell_name(name) then\n, a call that requires \nis_cell_name(name)\n is\nproved, and inside \nif g.has_node(n) then\n, a call \ng.degree(n)\n whose\nmethod requires \nhas_node(n)\n is proved. A quantifier counts as the same\ncondition whatever its variable is named: inside `if across a as v all v\n0 end then\n, a call that requires\nacross xs as x all x > 0 end\nof\na`\nis proved. A method's precondition is read\non the object the method is called on. A checked condition stops being\nknown where a variable it reads is assigned, and, when it reads objects,\nfields or top-level variables, wherever something may change:\nan assignment to a field or a top-level variable;\na call of a routine that may change something, itself or through the\n  routines it calls, including any redefinition in an heir. Changing a\n  collection that the routine made itself does not count;\na command of a built-in collection, such as \nadd\n, \nput\n or \nremove\n;\na call of a function value, or of a feature added by \nextend\n.\nThis is coarse: a change to any object stops every condition on objects,\neven one about another object. Code in a loop, or in a block that can\nretry\n, may run again, so a change later in it counts too. A program\nthat starts tasks keeps no conditions on objects, since a task may change\nan object at any time.\nA condition that reads only numbers, characters, Booleans and strings\nstops being known only where a variable it reads is assigned, so long as\nthe functions it calls are pure. A function is pure when it reads no\ntop-level variable, calls no routine of a class, no feature added by\nextend\n and no function value it was given, does not start tasks or call\nJava, and calls only pure functions, so that it gives the same answer each\ntime for the same values.\nnex verify\n relies on \nequals\n, \nhash\n, \ncompare\n and \nto_string\nchanging nothing, since collections, \nprint\n and \n+\n call them where no\ncall shows. It checks every one in the program, and when one may change\nsomething, it keeps no conditions on objects.\nThe compiler uses the same facts to reject a call that can never meet its\nprecondition, except for the last item, a \nlet\n's value, and for checked\nconditions. A \nlet\n's value is left out so that a program can still put a\nbad value in a variable to show a precondition failing when it runs.\nnex verify\n reports such a call as failed. So far the values of variables\nare followed only for \nInteger\n, \nBoolean\n, \nString\n and \nReal\n.\nIn the example above, the second call to \npercent\n is proved, since\ncount\n is 1 or more inside the \nif\n.\nA call no state can reach, such as one inside \nif n > 10 and n < 5\n, is\nproved, and \n--all\n shows it as never reached.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#z3",
+  "href": "verify.html#z3",
+  "title": "Verifying Contracts",
+  "section": "Z3",
+  "text": "Z3\nWhat the values and conditions above do not prove, \nnex verify\n asks\nZ3\n, a solver, when it finds one. Z3 can\nrelate one variable to another, which the values alone cannot: inside \nif\na < b then\n, a call requiring \nlow <= high\n of \nspan(a, b)\n is proved,\nand so is \nspan(other.length, name.length)\n inside \nif name.length >\nother.length then\n. A call Z3 proves is listed by \n--all\n as \nproved by\nZ3\n.\nZ3 is given what is known at the call: the values of the variables and\nthe conditions checked there, as above. It must also show that checking\nthe precondition raises nothing: that no operation overflows, and no\ndivisor is 0. A condition with a part it cannot be given is not asked; a\nknown condition with one is left out of what Z3 is told.\nWhen Z3 finds values for which the call fails, the reason says so:\nZ3 finds it fails when a is 5, b is 3\n. Such values may be impossible in\npractice, when something that rules them out is not known at the call. So\nnex verify\n runs the code with them before it calls anything failed: see\nRunning what Z3 finds\n.\nnex verify\n looks for Z3 in this order: the path in the \nNEX_Z3\nvariable; the copy Nex installs, in \n~/.nex/z3/bin\n; \nz3\n on the \nPATH\n.\nWithout it, only the values and conditions are used, and the report says\nso. Each question has a limit on Z3's count of its own work, not on time,\nso that a slow machine gets the same answers as a fast one. The limit is\nsmaller for a question about a \nString\n's features beyond its length:\nZ3 can spend a minute on one it cannot answer. It is smaller too, though\nless so, for one that converts between \nInteger\ns and \nString\ns. A\nquestion about \nReal\ns has the full limit, whatever else it is about,\nunless it is also about every element of something (\nall\n, \nany\n).",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#where-z3-comes-from",
+  "href": "verify.html#where-z3-comes-from",
+  "title": "Verifying Contracts",
+  "section": "Where Z3 comes from",
+  "text": "Where Z3 comes from\nNex uses one release of Z3, 5.5.0, so that everyone gets the same answers.\nThe installers download it, and so does \nnex verify\n the first time it\nruns, unless \nNEX_Z3\n names a Z3 or \n--no-z3\n is given:\n$ nex verify report.nex\nGetting Z3 5.5.0 for nex verify (40 MB, once)...\nInstalled Z3 in /home/ada/.nex/z3\nreport.nex: 3 calls with preconditions\n...\nThe download is checked against a checksum that Nex holds, and is not used\nif it does not match. It goes in \n~/.nex/z3\n, with Z3's license. \nnex\nverify --install-z3\n downloads it and does nothing else.\nThere is a build of Z3 for Linux (x64 with glibc 2.27 or later, arm64 with\nglibc 2.38 or later), macOS 13 or later, and Windows, on x64 and arm64. On\nother systems, such as Alpine Linux, which uses musl, \nnex verify\n says so\nand uses only values and conditions. Install Z3 another way there, such as\napk add z3\n, and \nnex verify\n finds it on the \nPATH\n.\nWhen the Z3 used is not 5.5.0, the report ends by saying so, since\nanother version may prove more or less.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#proving-routines",
+  "href": "verify.html#proving-routines",
+  "title": "Verifying Contracts",
+  "section": "Proving routines",
+  "text": "Proving routines\nWith Z3, \nnex verify\n also checks the body of each routine against its\ncontract, for every input its precondition allows. Each of these is an\nobligation\n:\neach operation that may raise: an \nInteger\n result that does not fit in\n  64 bits (\nabs\n of the least \nInteger\n among them), a division by 0,\n  \nMIN / -1\n, a negative exponent given to \n^\n, a position given to\n  \nchar_at\n or \nsubstring\n that is outside the string, and one given to an\n  array's \nget\n, \nset\n, \nadd_at\n or \nremove\n that is outside the array.\n  Each is an obligation even where a part of it is something \nnex verify\n  does not follow, as in \n100 / r.to_real.round\n: it is then unknown, with\n  that part as the reason, unless running the routine shows it failing.\n  Z3 is not given powers, so whether \na ^ b\n fits is known only for two\n  numbers written out, as \n2 ^ 10\n;\neach \nassert\n;\neach clause of the \nensure\n, where the body ends. A postcondition that\n  overflows fails too, though \nresult\n is right.\nreport.nex: 3 routines, 4 obligations\n  proved   2\n  failed   1\n  unknown  1\n  average, line 1\n    line 3    FAILED  `a + b` fits in an Integer\n              average(1, 9223372036854775807) breaks it\n  safe_name, line 15\n    line 21   named: result /= \"\"\n              it depends on `name.to_upper`, which nex verify does not follow yet\nWhat is known at each obligation is the precondition, the \nif\n tests that\nlead to it, and what the code before it does. After \nif n < 0 then raise\n\"...\" end\n, \nn\n is not negative. A call of a function is judged by its\ncontract: where the call runs, its \nrequire\n held and its \nensure\n holds,\nsince both are checked when the program runs. So a proof assumes contracts\nare checked, which is not so under \n--skip-contracts\n. A recursive call is\njudged the same way: the proof says the result is right \nif\n the routine\nreturns. That it does return is shown by its variant (see\nRecursion\n).\nA routine is proved when each of its parameters is an \nInteger\n, a\nBoolean\n, a \nString\n, a \nChar\n, a \nReal\n, an \nArray\n of one of these, or an object\nof one of the program's classes (see \nObjects\n), and it has no\nrescue\n. What \nnex verify\n does not follow yet is reported instead of\nguessed at:\na field of a type not followed, or a feature call other than these: of\n  a \nString\n, \nlength\n, \nindex_of\n, \ncontains\n, \nstarts_with\n,\n  \nends_with\n, \nsubstring\n, \nchar_at\n, \ntrim\n, \nto_integer\n and\n  \nto_string\n; of an \nInteger\n, \nto_string\n, \nto_integer\n, \nto_real\n,\n  \nabs\n, \nmin\n and \nmax\n; of a \nReal\n, those under \nReals\n; of a\n  \nChar\n, \nto_string\n and \nto_integer\n; of a \nBoolean\n, \nto_string\n; and\n  of an array (see \nArrays\n). The reason names it;\na block with a \nrescue\n: what it asks is not checked, and what it\n  assigns is not known after it.\nlength\n, \nindex_of\n, \nsubstring\n and \nchar_at\n count characters, as Nex\ndoes, even one such as 😀 that Java holds as two. \nChar\ns are compared by\ntheir code, as Nex compares them.\nfunction first_word(text: String): String\n  require\n    has_space: text.contains(\" \")\n  do\n    result := text.substring(0, text.index_of(\" \"))\n  ensure\n    shorter: result.length < text.length\n    prefix: text.starts_with(result)\n  end\nHere the call of \nsubstring\n is proved to be within \ntext\n, and both\npostconditions hold. Without \nhas_space\n, \nindex_of\n may give -1, and\nnex verify\n runs \nfirst_word(\"\")\n, which raises.\nto_string\n of an \nInteger\n is its digits, with a \n-\n before them when it\nis negative. So \nlabel\n, in the file the report above is of, is proved:\nfunction label(n: Integer): String\n  require\n    small: n >= 0 and n < 1000\n  do\n    result := \"#\" + n.to_string\n  ensure\n    short: result.length <= 4\n  end\ntrim\n removes what Nex removes: every character Java counts\nas whitespace, not only spaces. \nto_integer\n of a \nString\n is known when\nthe string is digits, with or without a \n-\n before them, whose value fits\nin an \nInteger\n. Nex parses more than that (\n1_000\n, \n0x1f\n, spaces around\nthe number), but what those give is not followed. A string that is no\nnumber makes \nto_integer\n raise, and that is the one raise that is not an\nobligation: Nex has no way to test a string first, so no precondition could\nmeet it, and the string is most often input. Nex itself does not parse\n\"-9223372036854775808\"\n, the least \nInteger\n: it reads the digits after\nthe \n-\n first, and as a positive number they are too large. So \nn.to_string.to_integer = n\n is not\nproved for every \nn\n. Where \nn\n is known to be small, as in \n-1000 < n and\nn < 1000\n, it is; over the whole range of \nInteger\n, Z3 gives up.\nEvery proof is checked by the tests against running the routine for each\ninput in small ranges.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#reals",
+  "href": "verify.html#reals",
+  "title": "Verifying Contracts",
+  "section": "Reals",
+  "text": "Reals\nA \nReal\n is followed as the double it is, with each operation rounding as\nthe runtime's does, so nothing is proved that holds of real numbers but\nnot of doubles: \nx = x\n is false when \nx\n is \nNaN\n, and \n(a + b) - b = a\nis not proved. \n+ - * /\n, negation, the comparisons, \nabs\n, \nmin\n, \nmax\nand \nsqrt\n are followed, and an \nInteger\n with a \nReal\n, or \nto_real\n of\none, is its double. The other features of a \nReal\n give a double nothing\nis known of. Nothing on a \nReal\n raises but \nround\n, \nfloor\n, \nceiling\nand \ntruncate\n, which raise for \nNaN\n, the infinities and a value with no\nInteger\n; each is an obligation.\nfunction half(x: Real): Integer\n  require\n    small: x >= 0.0 and x <= 1000.0\n  do\n    result := (x / 2.0).round\n  end\nHere \nround\n is proved to have a value. Without \nsmall\n, the obligation\nfails: Z3 finds a double too large for an \nInteger\n, such as\n1.1235582092889474E307\n, and running \nhalf\n with it raises.\nA run with a \nReal\n Z3 found writes it as the double it is: \nNaN\n as\n(0.0 / 0.0)\n, and the infinities as \n(1.0 / 0.0)\n and \n(-1.0 / 0.0)\n.\nZ3 decides comparisons and sums quickly, but often gives up on a product\nor a quotient of two values; a map with \nReal\n keys and a set of \nReal\ns\nare not followed. In a call's precondition, a \nReal\n is still decided only\nby what is known of its range (see \nWhat it proves\n).",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#arrays",
+  "href": "verify.html#arrays",
+  "title": "Verifying Contracts",
+  "section": "Arrays",
+  "text": "Arrays\nAn array of \nInteger\ns, \nBoolean\ns, \nString\ns, \nChar\ns or \nReal\ns is followed:\nits \nlength\n, \nis_empty\n, \nget\n, \nset\n, \nadd\n, \nadd_at\n and \nremove\n, the\nnew arrays \nreverse\n, \nclone\n, \ntake\n, \ndrop\n, \nslice\n, \nconcat\n and\nsort\n make (what \nsort\n puts where is not followed), \n[a, b]\n, and\ncreate Array.filled\n. A \nslice\n whose start, counted from the end when it\nis negative, comes after its end raises, and is checked not to.\nfunction push(xs: Array[Integer], v: Integer)\n  do\n    xs.add(v)\n  ensure\n    longer: xs.length = old xs.length + 1\n    last: xs.get(xs.length - 1) = v\n  end\nBoth postconditions of \npush\n are proved, and so is that \nxs.get(...)\n is\nwithin the array.\nAn array is shared, not copied: after \nlet ys := xs\n, a change made\nthrough \nys\n is seen through \nxs\n. Two parameters may be one array too,\nand \nnex verify\n takes that into account:\n  aliasing, line 31\n    line 38   FAILED  still_one: xs.get(0) = 1\n              aliasing(xs, xs) where xs is [0] breaks it\nHere \naliasing\n sets \nxs.get(0)\n to 1 and then \nys.get(0)\n to 2, which is\nnot 1 when \nxs\n and \nys\n are one array. A new array, such as \n[1, 2]\n, is\nnone of those there were before it.\nA call that may change an array, by its own body or by what it calls,\nmay change any array: after it, what every array holds and how long it\nis are unknown, beyond what the callee's \nensure\n says. One that changes\nonly fields keeps them (see \nObjects\n). Whether a call may change something is worked out\nas it is for a checked condition on an object (see \nWhat it\nproves\n): \nprint\n and a function that changes nothing do\nnot. A program that starts tasks may have any array changed at\nany time, so there nothing any array holds is known.\n=\n on two arrays compares what they hold, which is not followed yet: it\nis neither proved nor relied on. When an array parameter is given to a\nrun, Z3 is asked for one of at most 8 elements.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#maps-and-sets",
+  "href": "verify.html#maps-and-sets",
+  "title": "Verifying Contracts",
+  "section": "Maps and sets",
+  "text": "Maps and sets\nA \nMap\n whose keys are \nInteger\ns, \nBoolean\ns, \nString\ns or \nChar\ns, and\nwhose values are of one of those kinds, an array of them, or an object of\nthe program, is followed; so is a \nSet\n of those kinds. Of a map: \nsize\n,\nis_empty\n, \ncontains_key\n, \nget\n, \ntry_get\n, \nput\n and \nset\n, \nremove\n,\nkeys\n, \nvalues\n and \nclone\n; of a set: \nsize\n, \nis_empty\n, \ncontains\n,\nadd\n, \nremove\n, \nunion\n, \nintersection\n, \ndifference\n,\nsymmetric_difference\n, \nto_array\n and \nclone\n. So are \n{k: v}\n, \n#{a,\nb}\n, \ncreate Map[K, V]\n, \ncreate Set[T]\n and \ncreate Set[T].from_array\n.\nA map's \nget\n of a key it does not hold raises, and is checked not to:\nfunction bump(counts: Map[String, Integer], w: String)\n  require\n    small: counts.try_get(w, 0) < 1000\n  do\n    counts.put(w, counts.try_get(w, 0) + 1)\n  ensure\n    has: counts.contains_key(w)\n    one_more: counts.get(w) = old counts.try_get(w, 0) + 1\n  end\n  bump, line 1\n    line 5    `counts.try_get(w, 0) + 1` fits in an Integer\n              proved by Z3\n    line 7    has: counts.contains_key(w)\n              proved by Z3\n    line 8    `counts.get(w)` gets a key the map holds\n              proved by Z3\n    ...\nWhat \nkeys\n, \nvalues\n and \nto_array\n hold is not followed, only how many\nthere are. A\nmap or a set is shared, as an array is: two names may be one map, and a\nnew one is none of those there were. A call that may change an array, a\nmap or a set may change any of them. \n=\n on two maps or sets compares\nwhat they hold, which is not followed.\nA function with a map or a set parameter is not run, so Z3's values that\nbreak one of its obligations are not confirmed. One that only makes maps\nis: \nget\n of a key a literal lacks is reported failed.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#objects",
+  "href": "verify.html#objects",
+  "title": "Verifying Contracts",
+  "section": "Objects",
+  "text": "Objects\nAn object of one of the program's own classes is followed, and so is a\nroutine that takes, returns or makes such objects. An object of a generic\nclass is followed only in the class's own routines (see \nGeneric routines\nand classes\n). \n?Account\n, an object or \nnil\n, is\nfollowed too. Each field that holds an \nInteger\n, a \nBoolean\n, a \nString\n,\na \nChar\n, an array of one of these or another object is known as it is\nassigned and read, of \nthis\n and of any other object; so is \nold\n of one.\nA class's constant is its value, \nAccount.LIMIT\n as well as \nLIMIT\n.\nfunction richest(a, b: Account): Account\n  do\n    if a.balance >= b.balance then\n      result := a\n    else\n      result := b\n    end\n  ensure\n    one_of_them: result == a or result == b\n    largest: result.balance >= a.balance and result.balance >= b.balance\n  end\nBoth postconditions are proved. \n==\n and \n!=\n ask whether two names are\none object; \n= nil\n and \n/= nil\n whether one is \nnil\n. \n=\n between two\nobjects calls their \nequals\n, which is not followed. An object that is not\n?\n is never \nnil\n: Nex sees to it that each such field is set before it\nis read. A new object, from \ncreate\n, is none of those that already exist.\nTwo names may be one object, as two names may be one array: after\na.set_balance(1)\n and \nb.set_balance(2)\n, \na.balance\n is 2 when \na\n and\nb\n are one object. Z3's values say so, as in \"a and b are the same\nobject\", and give the fields' values, as in \"a.balance is 0\", or \"balance\nis 0\" for \nthis\n's. A routine that takes an object is not run with the\nvalues Z3 finds, since they give no object to run it with.\nA call of a method is judged by its contract, with \nthis\n the object it is\ncalled on. Its postcondition holds after the call. Its precondition is\nknown to hold there only when no class redefines the method, since a\nredefinition may accept more, and only when the method itself is no\nredefinition. For the same reason, a redefinition's own \nrequire\n is not\nassumed where its body starts. A query that a subclass redeclares as a\nfield is judged by nothing: reading the field checks no postcondition.\nA query that changes nothing, that no class redefines and that redefines\nnone, is followed into its body, as a pure function is: \np.sum\n, whose body is \nresult := a + b\n, is known to be `p.a\np.b` without a postcondition saying so.\nWhat each routine may change is worked out from its body, and from what\nthe routines it calls may change: a field of the object it runs on, a field\nof an object passed to it, a field of any object, what the arrays hold, or\nanything. A call of a method may run any redefinition of it, so it may\nchange what any of them may. After a call, only what it may change is\nforgotten. After \na.reset\n, whose body assigns \nbalance\n, \na.balance\n is\nunknown, but \nb.balance\n is kept when \na != b\n is known, and every other\nfield of \na\n is kept:\nfunction other_kept(a, b: Account): Boolean\n  require\n    apart: a != b\n    five: b.balance = 5\n  do\n    a.reset\n    result := true\n  ensure\n    b_kept: b.balance = 5\n  end\nWithout \napart\n, \na\n and \nb\n may be one object, and \nb_kept\n is unknown.\nA field of an object held in a field, or in a parameter the routine\nassigns, may be any object's. A call-back, or a call \nnex verify\n cannot\nsee into, may change anything; a call of a function value, what any \nfn\n or\nfunction of its type may (see \nFunction values\n), and so may a\ncall on a collection when its elements' \nequals\n, \nhash\n or \ncompare\n may\nchange something. Output, and the commands of a \nMap\n or a \nSet\n, change\nnothing \nnex verify\n follows. A statement \nnex verify\n does not follow\nforgets the field it assigns, of every object.\nA loop forgets what its body may change, of any object, unless its\ninvariant says what it holds. A \nfn\n that assigns a field changes it when\nit is called, so a call given one may change anything.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#values-that-may-be-nil",
+  "href": "verify.html#values-that-may-be-nil",
+  "title": "Verifying Contracts",
+  "section": "Values that may be nil",
+  "text": "Values that may be \nnil\nA value of a detachable type, \n?Integer\n, \n?Boolean\n, \n?String\n, \n?Char\n or a\ntype parameter's \n?T\n, is \nnil\n or a value of its type. A proof reads its\nvalue only where Nex lets the program read it: after a check that it is not\nnil\n.\nfunction inc(x: ?Integer): Integer\n  do\n    if x /= nil and x < 100 then\n      result := x + 1\n    end\n  ensure\n    nil_zero: x = nil implies result = 0\n  end\nfunction wrap(n: Integer): ?Integer\n  do\n    if n > 0 then\n      result := n\n    end\n  ensure\n    kept: n > 0 implies result = n\n    none: n <= 0 implies result = nil\n  end\nEvery obligation of both is proved. \nx = 5\n is false where \nx\n is \nnil\n, and\na field or \nresult\n of such a type starts as \nnil\n. A field \nvalue: ?V\n of a\ngeneric class is a \n?Integer\n in a \nBox[Integer]\n. Two values of \n?T\n are\nnot compared, as two of \nT\n are not. A routine that takes such a value is\nnot run to confirm what Z3 finds.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#generic-routines-and-classes",
+  "href": "verify.html#generic-routines-and-classes",
+  "title": "Verifying Contracts",
+  "section": "Generic routines and classes",
+  "text": "Generic routines and classes\nA generic function, and each routine of a generic class, is proved once, for\nevery type its type parameters may be. A value of a type parameter \nT\n is one\nnothing is known of, and an \nArray[T]\n is followed as an \nArray[Integer]\n is.\nfunction index_of[T](xs: Array[T], x: T): Integer\n  do\n    result := -1\n    across 0 |..| xs.length - 1 as i\n    invariant\n      range: -1 <= result and result < xs.length\n    do\n      if result = -1 and xs.get(i) = x then\n        result := i\n      end\n    end\n  ensure\n    in_range: -1 <= result and result < xs.length\n  end\nEvery obligation of \nindex_of\n is proved. Nothing is known of \n=\n on \nT\n,\nnot even that \nx = x\n: \nT\n may be \nReal\n, and a \nNaN\n is not equal to\nitself. So a postcondition \nresult = xs.get(0)\n after \nresult := xs.get(0)\nis unknown in a generic routine; \n==\n on \nT\n is not followed either.\nA call of a generic function is judged by its contract with \nT\n the type its\narguments give: after \nfirst := first_or(xs, n)\n with \nxs\n an\nArray[Integer]\n, its postcondition \nresult = xs.get(0)\n is about\nInteger\ns, and \n=\n is equality. A generic function is never followed into\nits body, used as a definition, or run to confirm what Z3 finds.\nA generic class's fields of a type parameter are followed in the class's own\nroutines, as values of \nT\n. An object of a generic type given type\narguments, such as a parameter \nb: Box[Integer]\n or \ncreate\nBox[Integer].make(5)\n, is followed too, and so is a subclass that gives the\nparameter a type (\nclass Int_Box inherit Box[Integer]\n): there \nvalue\n is an\nInteger\n, and a call such as \nb.put(7)\n is judged by \nput\n's contract with\nT\n an \nInteger\n.\nfunction put_then_read(b: Box[Integer]): Integer\n  do\n    b.put(7)\n    result := b.value * 2\n  ensure\n    fourteen: result = 14\n  end\nIf \nput\n ensures \nvalue = v\n, every obligation of \nput_then_read\n is proved,\nalthough \nput\n's own postcondition is unknown in \nBox\n, where \n=\n is on \nT\n.\nBox[T]\n written in \nBox\n's own code, or with a generic routine's type\nparameters of the same names, is the class itself.\nA type parameter constrained by \nComparable\n, \nT -> Comparable\n, can be\nordered with \n<\n and the others, and nothing is known of what that gives:\na class's \ncompare\n is the program's own code. So a routine such as\ncount_less(xs, x)\n has its other obligations proved, and a postcondition\nthat depends on the order, such as \"the list stays sorted\", stays unknown.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#function-values",
+  "href": "verify.html#function-values",
+  "title": "Verifying Contracts",
+  "section": "Function values",
+  "text": "Function values\nA parameter, local, result or field of a function type is followed: a\nroutine that takes or returns a function is proved. Nothing is known of a\nfunction value, but what a call of it may change: what any \nfn\n literal or\nfree function of the program of its type may change, since it may be any of\nthem. A program is checked whole, so they are all known.\nfunction map_into(xs: Array[Integer], f: Function(Integer): Integer): Array[Integer]\n  do\n    result := []\n    from\n      let i := 0\n    invariant\n      grown: result.length = i and 0 <= i and i <= xs.length\n    variant\n      xs.length - i\n    until\n      i >= xs.length\n    do\n      result.add(f(xs.get(i)))\n      i := i + 1\n    end\n  ensure\n    same: result.length = xs.length\n  end\nEvery obligation of \nmap_into\n is proved where no \nfn\n or function that\ntakes an \nInteger\n changes an array: \nxs\n and \nresult\n are then as the loop\nleft them after each call of \nf\n. Where one does, such as a \nfn\n that adds\nto an array it was written with, the invariant is unknown after each pass.\nA \nfn\n written in a routine of a class may change the fields of its object;\na call of a function value may then change that field of any object.\nOf what a call of a function value returns nothing is known, and its\nprecondition is not checked: it is the \nfn\n's, which is not known. In a\nlemma or ghost code a call of one is an obligation nothing shows, since it\nmay not return. A built-in feature that calls a function it is given, such\nas an array's \nmap\n, may change anything.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#match",
+  "href": "verify.html#match",
+  "title": "Verifying Contracts",
+  "section": "match",
+  "text": "match\nA \nmatch\n on an object is followed clause by clause. Each object is of a\nclass that never changes, the class it was made of, which is below the type\nit is held as. A clause is taken where the object is of the clause's class\nor one below it, its guard holds, and no earlier clause was taken.\nfunction sides_of(s: Shape): Integer\n  do\n    match s of\n      Circle then result := 0\n      Square then result := 4\n    end\n  ensure\n    known: result = 0 or result = 4\n  end\nIf \nCircle\n and \nSquare\n are the only classes below \nShape\n that are not\ndeferred, every obligation of \nsides_of\n is proved. With no \nelse\n, that\nsome clause is taken is an obligation, \"a clause of \nmatch s\n is taken\":\notherwise Nex raises \nNo_Matching_Clause\n. Over a sealed class with no\nguards, the type checker has already made sure of it. A clause naming type\narguments, such as \nOk[Integer, String]\n, tests them too, which is not\nfollowed: nothing is known of whether that part holds.\nA \nmatch\n is not followed when its object is not, when a guard or a\npattern may change something, so that a later clause would start\nelsewhere, or when two classes of the program share a name.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#constructors-and-class-invariants",
+  "href": "verify.html#constructors-and-class-invariants",
+  "title": "Verifying Contracts",
+  "section": "Constructors and class invariants",
+  "text": "Constructors and class invariants\nA constructor is proved too. It starts on a new object, none of those\npassed to it, with each field at its type's default: 0, \nfalse\n, \n\"\"\n, a\nnew empty array, or \nnil\n; an attached object field has no value until the\nconstructor gives it one. A call of the parent's constructor,\nParent.make(...)\n or \nsuper.make(...)\n, runs it on the object, as its\ncontract says.\nA class's invariant is assumed where Nex checks it, and is an obligation\nwhere Nex checks it next. Nex checks it when \ncreate\n makes an object, and\nwhen each qualified call (\na.deposit(5)\n, \nthis.deposit(5)\n) starts and\nends; an unqualified call (\ndeposit(5)\n, \nsuper.deposit(5)\n,\nAccount.deposit(5)\n) checks nothing, unless it is made in a \nfn\n, and no\ncall checks one while an invariant is being checked. So:\nWhere a constructor ends\n, the invariant is an obligation, and so is\n  it where a method ends, unless every call of it is unqualified.\nWhere a method starts\n, \nthis\n's invariant is assumed, unless some\n  class calls the method unqualified, or an invariant's clause may reach\n  it: then it may run while the invariant is broken.\nBefore a qualified call\n \na.m(...)\n, \na\n's invariant is an\n  obligation, and after it, it is assumed. So it is after \ncreate\n.\nWhere a routine starts\n, the invariant of each object passed to it\n  is assumed, as most verifiers do: the one thing assumed that no check\n  of Nex's guarantees. In a method that may run while \nthis\n's does not\n  hold, it is assumed of a parameter only where it is not \nthis\n. The\n  report notes it: \"assumes the invariants of \na\n, as passed in\".\nAn object of a class may be of any class below it, whose invariant Nex\nchecks. So what is an obligation is the invariant of the class and of\neach class below it that may run the routine, while what is assumed is\nthe class's own:\nclass Account\n  feature\n    balance: Integer\n    deposit(n: Integer)\n      require\n        pos: n > 0 and n < 1000 and balance < 1000000\n      do\n        balance := balance + n\n      end\n  create\n    make\n      do\n        balance := 0\n      end\n  invariant\n    non_negative: balance >= 0\nend\nHere \nmake\n and \ndeposit\n keep \nnon_negative\n. A class \nCapped\n, inheriting\nfrom \nAccount\n with the invariant \nsmall: balance < 100\n, would make\nsmall\n an obligation where \ndeposit\n ends too, which nothing shows.\nA clause with a part \nnex verify\n does not follow, such as a \nString\n's\nto_upper\n in \nlabel.to_upper = label\n, would be unknown before every qualified call, and\nthere are many. So it is an obligation only where a routine ends; before\na call it is left unchecked, and the report notes it once for the\nroutine: \"does not check \nTag\n's upper before its calls\".\nNothing of it is assumed either, so no proof relies on it.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#all-any-and-pure-functions",
+  "href": "verify.html#all-any-and-pure-functions",
+  "title": "Verifying Contracts",
+  "section": "all, any and pure functions",
+  "text": "all\n, \nany\n and pure functions\nall\n and \nany\n of an array or a \nString\n, given a \nfn\n written in place,\nsay something of every element, or of some element:\nfunction none_above(xs: Array[Integer], limit: Integer): Boolean\n  do\n    result := xs.all(fn (x: Integer): Boolean => x <= limit)\n  end\nThe \nfn\n's body is followed for an element nothing more is known of, so\nthat what can raise in it, such as \n100 / x\n, is checked for every\nelement. (Nex stops at the first element that decides, so this may ask\nmore than a run needs.) A \nfn\n is not followed this way when it has a\ncontract, when it may change an array, or when what it gives depends on\nsomething worked out as it runs, such as the result of a function with an\nif\n; then what \nall\n or \nany\n gives is unknown.\nA call of a pure function (see \nWhat it proves\n) is\nfollowed into its body, so what it returns is known, and not only what\nits \nensure\n says. That is how a postcondition such as\nnone_above(xs, result)\n is proved: \nnex verify\n looks inside\nnone_above\n. A function that calls itself is followed one level down;\nwhere it calls itself again, the call is judged by its contract. What can\nraise inside the function is checked in its own proof, not at the call.\nA variable that a \nfn\n written in a routine assigns may change whenever\nthe \nfn\n is called, so nowhere in the routine is its value known:\nfunction counted(xs: Array[Integer]): Integer\n  do\n    let n := 0\n    let ys := xs.map(fn (x: Integer): Integer do n := n + 1 result := x end)\n    result := n\n  ensure\n    zero: result = 0\n  end\n  counted, line 1\n    line 7    FAILED  zero: result = 0\n              counted([228, -564, -149, 792, -639, -731, -555, -403]) breaks it",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#quantifiers",
+  "href": "verify.html#quantifiers",
+  "title": "Verifying Contracts",
+  "section": "Quantifiers",
+  "text": "Quantifiers\nacross S as x all P end\n and \nacross S as x some P end\n, over an array,\na \nString\n, a \nSet\n or an interval \nlo |..| hi\n, are Z3's \nforall\n and\nexists\n. As with \nall\n and \nany\n, \nP\n is followed for an element nothing\nmore is known of, so what can raise in it is checked for every element.\nWith quantifiers, a loop's invariant can say what the passes so far have\nfound:\nfunction first_zero(xs: Array[Integer]): Integer\n  require\n    has_zero: across xs as x some x = 0 end\n  do\n    from\n      result := 0\n    invariant\n      in_range: 0 <= result and result < xs.length\n      none_before: across 0 |..| result - 1 as k all xs.get(k) /= 0 end\n      ahead: across result |..| xs.length - 1 as k some xs.get(k) = 0 end\n    until\n      xs.get(result) = 0\n    do\n      result := result + 1\n    end\n  ensure\n    found: xs.get(result) = 0\n    first: across 0 |..| result - 1 as k all xs.get(k) /= 0 end\n  end\n$ nex verify first_zero.nex\n...\nfirst_zero.nex: 1 routine, 21 obligations\n  proved   21\n  first_zero, line 1\n    line 5: this loop has no variant, so nothing shows it ends\nA quantifier over a \nMap\n, a \nCursor\n or a class of the program's own is\nnot followed: what it gives is unknown, though \nP\n is still followed for\nany value of \nx\n's type, so what can raise in it is checked. When \nx\n's\ntype is not one \nnex verify\n follows, such as a \nMap_Entry\n, the routine\nis not proved at all, as for a local of that type.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#loops",
+  "href": "verify.html#loops",
+  "title": "Verifying Contracts",
+  "section": "Loops",
+  "text": "Loops\nA loop may make any number of passes, so its invariant stands for them.\nnex verify\n asks:\nthat the invariant holds when the loop starts, and again after a pass\n  that starts in any state where it holds and \nuntil\n is false;\nthat the variant is not negative where a pass starts, and is smaller\n  where the next one starts.\nAfter the loop, what the loop assigns is known only through the invariant\nand \nuntil\n. So the invariant must say what the code after the loop\nneeds:\nfunction quotient(a, b: Integer): Integer\n  require\n    not_negative: a >= 0\n    positive: b > 0\n  do\n    from\n      let left := a\n    invariant\n      split: a = result * b + left\n      enough: left >= 0\n    variant\n      left\n    until\n      left < b\n    do\n      left := left - b\n      result := result + 1\n    end\n  ensure\n    close: result * b <= a and a - result * b < b\n  end\nEvery obligation of \nquotient\n is proved, \nleft - b\n too, since \nenough\nholds where a pass starts. When an invariant says too little, the reason\ngives the state a pass starts in, which the invariant allows but no real\npass may reach:\n    line 19   rest: a - result * b >= 0\n              Z3 finds it fails when a is 1000, b is 1; after the loop,\n              result is 9223372036854775807, but quotient(1000, 1) does\n              not break it: the invariant of the loop at line 6 may say\n              too little\nHere the invariant lacks \nleft >= 0\n, so after the loop it allows a\nresult\n too large, which the run with those values does not reach.\nA loop without an invariant is checked as one whose invariant is \ntrue\n,\nand noted, with a \nfrom\n loop without a variant:\n    line 43: this loop has no invariant, so after it nothing is known of i but that `until` holds\n    line 43: this loop has no variant, so nothing shows it ends\nrepeat\n and \nacross\n take an invariant too, but no variant. A \nrepeat\n's\ncount of passes has no name, so its invariant cannot say how many passes\nhave been made; the reason shows it as \nthe count of passes\n. Use \nfrom\nwhen the invariant needs it.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#across-and-after",
+  "href": "verify.html#across-and-after",
+  "title": "Verifying Contracts",
+  "section": "across and after",
+  "text": "across\n and \nafter\nAn \nacross\n over an array, a \nString\n or an interval is followed pass by\npass: the element is the one at the cursor's position, and the loop ends\nwhen that position reaches the end. Over \nlo |..| hi\n, the element at\nposition \np\n is \nlo + p\n, and there are \nhi - lo + 1\n of them, or none. \nafter\n names the elements the body has\nfinished with, so the invariant can speak of them:\nfunction positives(xs: Array[Integer]): Integer\n  do\n    across xs as x after seen\n    invariant\n      not_more: result <= seen.length\n    do\n      if x > 0 then\n        result := result + 1\n      end\n    end\n  ensure\n    at_most: result <= xs.length\n  end\n$ nex verify --all positives.nex\n...\n  positives, line 1\n    line 5    not_more: result <= seen.length, when the loop starts\n              proved by Z3\n    line 8    `result + 1` fits in an Integer\n              proved by Z3\n    line 5    not_more: result <= seen.length, after each pass\n              proved by Z3\n    line 12   at_most: result <= xs.length\n              proved by Z3\nAfter the loop, \nseen\n is the whole collection, so \nat_most\n follows from\nnot_more\n, and \nresult + 1\n cannot overflow, since \nresult\n is at most\nthe number of elements seen. \nseen\n can be used only in the invariant, and is not built\nwith \n--skip-contracts\n.\nA \nSet\n of a kind followed is followed the same way, but its elements\ncome in an order that is not known: each is in the set, each comes once,\nand every element comes, so after the loop \nseen\n holds exactly the set's\nelements. A function that counts the elements of \ns\n this way proves\nresult = s.size\n.\nThis holds only when the body changes no array, map or set and does not\ncall something that may. Otherwise, and for a \nMap\n, a \nCursor\n or a\nclass of the program's own, only what the invariant says is known, as in\nany other loop.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#recursion",
+  "href": "verify.html#recursion",
+  "title": "Verifying Contracts",
+  "section": "Recursion",
+  "text": "Recursion\nA routine with a \nvariant\n that calls itself, directly or through other\nroutines that call it back, gets one more obligation at each such call:\nthe variant the callee is given is at least 0 and less than the one the\ncaller started with. This is what is checked when the program runs, and\nit shows the recursion ends.\nfunction sum_to(n: Integer): Integer\n  require\n    natural: n >= 0 and n <= 1000\n  variant\n    n\n  do\n    if n > 0 then\n      result := n + sum_to(n - 1)\n    end\n  end\nfunction steps(n: Integer): Integer\n  variant\n    n\n  do\n    if n /= 0 then\n      result := 1 + steps(n - 1)\n    end\n  end\n$ nex verify --all recursion.nex\n...\n  sum_to, line 1\n    line 8    the recursion ends: `sum_to(n - 1)` makes the variant of sum_to smaller, and not below 0\n              proved by Z3\n  ...\n  steps, line 12\n    line 17   FAILED  the recursion ends: `steps(n - 1)` makes the variant of steps smaller, and not below 0\n              steps(-1) breaks it\nsteps\n has no precondition, so \nn\n may be negative, and then the variant\ngoes below 0. A call of a routine outside the caller's cycle is no such\nobligation. A routine whose cycle has no variant at all gets none either,\nand nothing shows it ends.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#functions-as-definitions",
+  "href": "verify.html#functions-as-definitions",
+  "title": "Verifying Contracts",
+  "section": "Functions as definitions",
+  "text": "Functions as definitions\nA call of a function is judged by its contract. A function that meets\nfour conditions is also \nused as a definition\n: Z3 is given what it\ncomputes, for any argument, and unfolds it as far as a proof needs. The\nfunction must:\nbe pure, change no array, return an \nInteger\n, a \nBoolean\n, a \nChar\n or\n   a \nString\n, and take only those and arrays of them;\nhave no loop, so that what it returns is one expression of its\n   parameters;\nend, when it calls itself or is in a cycle of calls: each routine of\n   the cycle has a variant, and each such call is proved;\nhave every obligation in it proved.\nSo a loop can be specified by a recursive function, the way the loop's\nmeaning is easiest to say:\nfunction sum_to(n: Integer): Integer\nrequire\n  in_range: 0 <= n and n <= 1000000\nvariant\n  n\ndo\n  if n = 0 then\n    result := 0\n  else\n    result := n + sum_to(n - 1)\n  end\nensure\n  bounded: 0 <= result and result <= n * 1000000\nend\nfunction total(n: Integer): Integer\nrequire\n  in_range: 0 <= n and n <= 1000000\ndo\n  result := 0\n  from\n    let i := 0\n  invariant\n    counted: 0 <= i and i <= n\n    so_far: result = sum_to(i)\n  variant\n    n - i\n  until\n    i = n\n  do\n    i := i + 1\n    result := result + i\n  end\nensure\n  same: result = sum_to(n)\nend\nEvery obligation of both is proved (\nexamples/proofs/sums.nex\n). The\nensure\n of \nsum_to\n is needed: without it, \nn + sum_to(n - 1)\n might\noverflow, so \nsum_to\n would not meet condition 4. A function's own proof,\nand those of its cycle, judge its calls by its contract: that is\ninduction, sound because the recursion ends. Each condition stops a way of\nproving something false: \nliar(b)\n, which returns \nnot liar(b)\n and has no\nvariant, would let every claim be proved, and is never used.\nThe report says, for each function a routine calls, how it was used:\n$ nex verify --all examples/proofs/sums.nex\n...\n  total, line 23\n    ...\n    uses `sum_to` as a definition\nand, for a function it could not use, a line that says why, such as\n\"judges calls of \nlooped\n by its contract only: it has a loop\".\nA function may read arrays it is passed. Its definition is then of what\nthe arrays hold too, and each call uses what they hold where it is made:\nafter \nxs.set(0, 5)\n, a call of \nfirst_of(xs)\n gives 5, and\nold first_of(xs)\n gives what \nxs\n held where the routine started. So a\nloop over an array can be specified by a function too\n(\nexamples/proofs/largest.nex\n):\n  invariant\n    counted: 1 <= i and i <= xs.length\n    so_far: result = max_of(xs, i)\n  ...\nensure\n  largest: result = max_of(xs, xs.length)\nZ3 unfolds a definition only as far as the lengths it knows: that \nadd\nleaves what \ncount_of(xs, n, v)\n says the same for every \nn\n up to the old\nlength takes induction, which a lemma gives.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#lemmas",
+  "href": "verify.html#lemmas",
+  "title": "Verifying Contracts",
+  "section": "Lemmas",
+  "text": "Lemmas\nZ3 unfolds a definition a few steps, so it cannot see a fact that holds\nfor every \nn\n, such as \n2 * sum_to(n) = n * (n + 1)\n. A \nlemma\n states such\na fact and proves it. It is declared at the top level, like a function\nwith no result, and called as a statement:\nlemma sum_formula(n: Integer)\nrequire\n  in_range: 0 <= n and n <= 1000000\nvariant\n  n\ndo\n  if n > 0 then\n    sum_formula(n - 1)\n  end\nensure\n  closed_form: 2 * sum_to(n) = n * (n + 1)\nend\nfunction triangle(n: Integer): Integer\nrequire\n  in_range: 0 <= n and n <= 1000000\ndo\n  sum_formula(n)\n  result := n * (n + 1) / 2\nensure\n  same: result = sum_to(n)\nend\nThe proof of \nsum_formula\n is by induction: its call of itself, for\nn - 1\n, gives the fact for \nn - 1\n, and one unfolding of \nsum_to\n gives\nit for \nn\n. \ntriangle\n calls the lemma, and its postcondition follows\n(\nexamples/proofs/triangle.nex\n). At a call of a lemma, its \nrequire\n is\nan obligation, and its \nensure\n is assumed after the call, where the\nrequire\n holds.\nA run never runs a lemma: a call evaluates its arguments and nothing else,\nso it costs nothing and the program does what the proofs say it does. As\nwhat a lemma ensures is assumed but never checked, it is proved only when\nit also\nis pure and changes nothing;\nends: when it calls itself, or is in a cycle of calls, each routine of\n   the cycle has a variant and each such call is proved, and each loop in\n   it has a variant;\nraises nothing: a \nraise\n in it must be unreachable, and each function\n   it calls must be one used as a definition, whose obligations are all\n   proved, not one judged by its contract only, which may raise;\nhas every obligation in it proved;\nassumes no lemma that is not proved, but those of its own cycle, which\n   is induction.\nA routine that calls a lemma that is not proved says so, and why:\n  use_wrong, line 82\n    assumes the lemma `wrong`, which is not proved: not every obligation in it is proved\nand the lemma itself, \"is not proved as a lemma: ...\". A function whose\nproof assumes a lemma that is not proved is not used as a definition.\nlemma\n is a keyword only at the start of a declaration, before a name and\n(\n: elsewhere it is an ordinary name. \nnex check\n calls lemmas as tests:\nthere a lemma keeps its contract, so a call of it checks that what it\nstates holds there, but still not its body.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#ghost-code",
+  "href": "verify.html#ghost-code",
+  "title": "Verifying Contracts",
+  "section": "Ghost code",
+  "text": "Ghost code\nA proof sometimes needs to know something the program does not keep, such\nas where the largest element so far was found. A \nghost variable\n keeps it\nfor the proof only:\nfunction largest(xs: Array[Integer]): Integer\nrequire\n  not_empty: not xs.is_empty\ndo\n  let ghost found_at := 0\n  result := xs.get(0)\n  across 1 |..| xs.length - 1 as i\n  invariant\n    known: 0 <= found_at and found_at < xs.length and result = xs.get(found_at)\n  do\n    if xs.get(i) > result then\n      result := xs.get(i)\n      found_at := i\n    end\n  end\nensure\n  an_element: across xs as x some x = result end\nend\nThe invariant \nknown\n says the result is the element at \nfound_at\n, from\nwhich \nan_element\n follows (\nexamples/proofs/largest_at.nex\n). Without\nfound_at\n, it would need a \nsome\n, which Z3 finds harder to keep.\nGhost code\n is a \nlet ghost\n, an assignment to a ghost variable, a call of\na lemma, an \nif\n or loop whose condition reads a ghost variable or whose\nstatements are all ghost, and an invariant clause, assertion or variant\nthat reads one. A run never runs it: each backend and the REPL leave it\nout, so the program does what it does without it. So, as a lemma's body,\nghost code is proved only when it also\nends: a ghost loop has a variant, or goes over what an \nacross\n gives;\nraises nothing;\nchanges nothing but ghost variables;\nhas every obligation in it proved.\nA routine whose ghost code is not proved says so, and why:\n  raising, line 9\n    line 11   `xs.get(99)` is within the array\n              Z3 finds it fails when xs is []: it is ghost code, which no run runs to confirm it\n    relies on its ghost code, which a run never runs, and which is not proved: not every obligation in it is proved, as at line 11\nA function whose ghost code is not proved is not used as a definition.\nWhere a function's body is followed in place of a call, it is followed\nwithout its ghost code, which is what a run of it does.\nThe type checker keeps ghost values out of the program: code that is not\nghost cannot read a ghost variable, nor be under a condition that reads\none, and only a lemma may be called with one. A ghost variable is declared\nonly in a routine's body, not at the top level, in the REPL, or in a \nfn\n.\nghost\n is a keyword only between \nlet\n and a name: \nlet ghost := 3\ndeclares a variable named \nghost\n.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#running-what-z3-finds",
+  "href": "verify.html#running-what-z3-finds",
+  "title": "Verifying Contracts",
+  "section": "Running what Z3 finds",
+  "text": "Running what Z3 finds\nValues Z3 finds that break an obligation may be ones no real call\nreaches: an invariant, or a callee's postcondition, may say too little.\nSo \nnex verify\n runs the routine with them, as \nnex check\nruns a call, on the interpreter. The obligation has \nfailed\n only when\nthe run breaks it at the very place it is about: that operation\noverflows, that clause does not hold, that loop's variant does not\ndecrease. A call has failed when running the function it is in breaks\nits precondition at that call.\nreport.nex: 1 call with preconditions\n  proved   0\n  failed   1\n  line 34   percent(done, total - done)  FAILED  whole_positive: whole > 0\n            whole is total - done, which is from -9223372036854775807 to\n            999 here; Z3 finds it fails when done is 0, total is 0, and\n            share(0, 0) breaks it\nreport.nex: 3 routines, 19 obligations\n  proved   15\n  failed   2\n  unknown  2\n  quotient, line 1\n    line 20   FAILED  `(result + 1) * b` fits in an Integer\n              quotient(9223372036854775807, 1317624576693539401) breaks it\nWhen the run does not break it, the obligation stays unknown, and the\nreason says what the run did: it \ndoes not break it\n (with a loop, a sign\nthat the invariant says too little), it \nstops first on another failure\n,\nit \ndoes not meet its own precondition\n (one \nnex verify\n cannot read, so\nZ3 did not use it), or it \ndid not finish within 2 seconds\n. Z3 is asked\nfirst for values between -1000 and 1000, so that loops end; only an\noverflow needs larger ones.\nOnly a free function is run, and only one that cannot reach outside the\nprogram, as \nnex check\n decides it: one that uses \nconsole\n, files, the\nnetwork, the clock or tasks is not, and neither is a method, which needs\nan object Z3's values do not give. The reason then says why it was not\nrun. Nothing is run without Z3.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#why-a-call-is-unknown",
+  "href": "verify.html#why-a-call-is-unknown",
+  "title": "Verifying Contracts",
+  "section": "Why a call is unknown",
+  "text": "Why a call is unknown\nThe reason says what to do next:\nwhole is count, which can be any Integer here\n: nothing here says enough\n  about the argument. A \nrequire\n or an \nif\n that does would prove the call.\nnot a condition nex verify understands\n: the precondition uses something\n  \nnex verify\n cannot follow yet. The part it names is what it would need\n  to learn.\nx is an Any, which nex verify does not follow yet\n: the condition reads a\n  parameter whose type is not \nInteger\n, \nBoolean\n, \nString\n, \nChar\n or\n  \nReal\n.\nnothing here shows that is_cell_name(name) holds\n: the condition is one\n  the code could check first. An \nif\n or a \nrequire\n that checks it would\n  prove the call.\nis_small may not give the same answer twice\n: the code checked the\n  condition, but a function it calls is not pure, and the reason says why,\n  for example that it reads the top-level variable \nlimit\n.\nZ3 finds it fails when a is 5, b is 3\n: Z3 found values, allowed by\n  what is known at the call, for which the precondition does not hold.\nit was checked, but line 36 may have changed it since\n: something\n  between the check and the call may change an object, and the reason says\n  what, for example \nit calls Graph.add_node, which calls add on an\n  Array\n. Checking again after the change would prove the call.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#method-calls",
+  "href": "verify.html#method-calls",
+  "title": "Verifying Contracts",
+  "section": "Method calls",
+  "text": "Method calls\nA method call is checked against the precondition of the class it is\ncalled through, its declared type. A redefinition with no \nrequire\n keeps\nthe one it inherits, and that one is used. An override can only accept\nmore, so a call that meets the declared class's precondition is safe for\nevery descendant.\nFor the same reason a method call is never reported as failed. When the\ndeclared class's precondition can never hold, the call is unknown: it\nworks only if the object's class accepts more.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#what-is-not-verified",
+  "href": "verify.html#what-is-not-verified",
+  "title": "Verifying Contracts",
+  "section": "What is not verified",
+  "text": "What is not verified\nCalls in files that \nFILE\n interns. Verify those files on their own.\nCalls through \nsuper\n, and calls of a function held in a variable.\nRoutines that take or return something \nnex verify\n does not follow yet,\n  such as an array of arrays, and routines with a \nrescue\n. Calls inside\n  them are still checked. A loop without an invariant is checked, but\n  little is known after it.\nAny routine's body, when there is no Z3.\nA call of a free function or a constructor that the compiler can already\nshow always fails is a type error, so \nFILE\n does not type-check and is\nnot verified.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#options",
+  "href": "verify.html#options",
+  "title": "Verifying Contracts",
+  "section": "Options",
+  "text": "Options\nOption\nMeaning\n--all\nList the proved calls too\n--strict\nExit with status 1 when a call or an obligation of a routine is not proved\n--no-z3\nDo not use Z3, and do not download it\n--install-z3\nOnly download Z3 into \n~/.nex/z3\n, then stop (the installers run this)\n--help\nShow the options\n--classpath ENTRIES\n works as for \nnex FILE\n.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#exit-status",
+  "href": "verify.html#exit-status",
+  "title": "Verifying Contracts",
+  "section": "Exit status",
+  "text": "Exit status\n0: no call or obligation failed. Unknown ones do not count, unless\n  \n--strict\n is given.\n1: a call or an obligation failed, or, with \n--strict\n, one is unknown.\n2: \nFILE\n could not be verified: a syntax or type error.",
+  "crumbs": [
+   "Verifying Contracts"
   ]
  },
  {

@@ -58,6 +58,15 @@ section.tint { background: var(--bg-alt); }
 .more { display: inline-block; margin-top: .8rem; font: 600 .88rem "JetBrains Mono", monospace; color: var(--ink); text-decoration: none; }
 .more:hover { text-decoration: underline; text-underline-offset: 3px; }
 
+/* proofs: a routine, and the call that breaks it */
+.lead { font-size: 1.08rem; max-width: 44rem; margin-bottom: 1.6rem; }
+.lead code, .outcomes code { font-size: .88em; }
+.outcomes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem 2rem; margin: 1.8rem 0 .8rem; }
+.outcomes h3 { font: 700 1.05rem var(--display); margin-bottom: .3rem; }
+.outcomes p { color: var(--muted); font-size: .95rem; }
+.err span { display: block; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .outcomes { grid-template-columns: minmax(0, 1fr); } }
+
 /* learn: a plain list of books */
 .books { display: grid; gap: 0; }
 .book { display: grid; grid-template-columns: 13rem minmax(0, 1fr) auto; gap: 1.5rem; align-items: baseline; padding: 1.1rem 0; border-top: 1px solid var(--line); text-decoration: none; }
@@ -118,7 +127,7 @@ footer .wrap { display: block; }
       <div class="cta">
         <a class="btn primary big" href="#install">Get started</a>
         <a class="btn big" href="./nex/tutorial.html">Take the tour</a>
-        <span class="ver"><a href="https://github.com/vijaymathew/nex/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Version 0.8.3</a> · runs on the JVM</span>
+        <span class="ver"><a href="https://github.com/vijaymathew/nex/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Version 0.8.4</a> · runs on the JVM</span>
       </div>
     </div>
   </div>
@@ -140,7 +149,7 @@ footer .wrap { display: block; }
       </div>
       <div class="pillar">
         <h3>Made for AI</h3>
-        <p>AI tools now write code faster than anyone can read it, so you need a boundary you can check. In Nex, that boundary is the contract: it tells a model what to build, and the runtime checks that what it built keeps its promises.</p>
+        <p>AI tools now write code faster than anyone can read it, so you need a boundary you can check. In Nex, that boundary is the contract: it tells a model what to build, and Nex checks that what it built keeps its promises, with a proof where it can find one and at run time on every call.</p>
         <a class="more" href="./nex/blog/when-code-is-cheap.html">When code is cheap, design the promises →</a>
       </div>
       <div class="pillar">
@@ -152,7 +161,36 @@ footer .wrap { display: block; }
   </div>
 </section>
 
-<section class="tint" id="learn">
+<section class="tint" id="verify">
+  <div class="wrap sec">
+    <h2>Proved, not just tested</h2>
+    <div>
+      <p class="lead">Code written by an AI can look right, pass its tests and still be wrong. Tests try some inputs. <code>nex verify</code> reasons about the code instead, as a mathematical proof does, to show that a routine keeps its contract for <b>every</b> input, or to find one that breaks it.</p>
+      <div class="win">
+        <div class="win-bar"><span class="dot" style="background:#fb7185"></span><span class="dot" style="background:#fbbf24"></span><span class="dot" style="background:#34d399"></span><span class="win-title">nex verify middle.nex</span></div>
+        <pre><code><span class="k">function</span> middle(low, high: Integer): Integer
+<span class="k">require</span>
+  ordered: <span class="n">0</span> &lt;= low <span class="k">and</span> low &lt;= high
+<span class="k">do</span>
+  result := (low + high) / <span class="n">2</span>
+<span class="k">ensure</span>
+  between: low &lt;= result <span class="k">and</span> result &lt;= high
+<span class="k">end</span></code></pre>
+        <div class="err"><span><b>FAILED</b> `low + high` fits in an Integer</span><span>middle(9223372036854775807, 9223372036854775807) breaks it</span></div>
+      </div>
+      <p class="after">Java's own binary search had this overflow for about nine years. Write <code>low + (high - low) / 2</code> instead, and Nex proves the whole routine.</p>
+      <div class="outcomes">
+        <div><h3>Proved</h3><p>It holds for every input the contract allows.</p></div>
+        <div><h3>Failed</h3><p>Here is a call that breaks it. Nex ran it to make sure.</p></div>
+        <div><h3>Unknown</h3><p>Nex could not tell, and says why. The contract is still checked when the program runs.</p></div>
+      </div>
+      <p class="after">You decide what the code must promise, an assistant writes the body, and the report tells it what to fix. <code>nex verify</code> is experimental, and what it can prove is growing.</p>
+      <a class="more" href="./nex/docs/cmd/verify.html#try-it">Try it on some small programs →</a>
+    </div>
+  </div>
+</section>
+
+<section id="learn">
   <span id="books" aria-hidden="true"></span><span id="teach" aria-hidden="true"></span>
   <div class="wrap sec">
     <h2>Learn Nex</h2>
@@ -162,12 +200,12 @@ footer .wrap { display: block; }
       <a class="book" href="./books/tight-core-open-edge/cover.html"><b>Tight Core, Open Edge</b><span>Correct and flexible design for real systems.</span><small>book</small></a>
       <a class="book" href="./nex/docs/definition-of-nex/cover.html"><b>The Definition of Nex</b><span>The grammar and meaning of the language.</span><small>reference</small></a>
       <a class="book" href="./nex/docs/ref/index.html"><b>Library reference</b><span>Files, JSON, networking, time and more.</span><small>reference</small></a>
-      <a class="book" href="./nex/docs/cmd/index.html"><b>Command reference</b><span>Running, compiling, checking and formatting with the nex command.</span><small>reference</small></a>
+      <a class="book" href="./nex/docs/cmd/index.html"><b>Command reference</b><span>Running, compiling, checking, verifying and formatting with the nex command.</span><small>reference</small></a>
     </div>
   </div>
 </section>
 
-<section id="install">
+<section class="tint" id="install">
   <div class="wrap sec">
     <h2>Get started</h2>
     <div>
@@ -202,7 +240,7 @@ footer .wrap { display: block; }
       <div><b>Community</b><a href="https://github.com/vijaymathew/nex/discussions">Discussions</a><a href="./nex/blog/index.html">Blog</a><a href="mailto:mathew.vijay@gmail.com?subject=Nex">Email</a></div>
       <div><b>Project</b><a href="https://github.com/vijaymathew/nex">GitHub</a><a href="https://github.com/vijaymathew/nex/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/vijaymathew/nex/blob/main/LICENSE">MPL-2.0</a></div>
     </div>
-    <p class="fine">Nex v0.8.3 · by <a href="./index.html">Vijay Mathew</a></p>
+    <p class="fine">Nex v0.8.4 · by <a href="./index.html">Vijay Mathew</a></p>
   </div>
 </footer>
 

@@ -40,7 +40,7 @@
 </div>
 <details class="toc" open>
 <summary>Nex Command Reference</summary>
-<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html" class="on">Testing Against Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
+<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html" class="on">Testing Against Contracts</a></li><li><a href="verify.html">Verifying Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
 </details>
 <details class="toc" open>
 <summary>On this page</summary>
@@ -97,6 +97,13 @@ To repeat this run: nex check examples/stack.nex --seed 1
 <li>A value outside a refinement type (<code>declare type Quantity = Integer where
   n: n &gt; 0</code>) passed to a parameter of that type is a bad input, like a
   broken precondition, and is dropped.</li>
+<li>A call that would wait for ever on a channel, a <code>receive</code> from an empty
+  one or a <code>send</code> to a full one, is dropped too, and counted apart as
+  "would wait for ever on a channel". During a check no other task runs
+  that could send or receive, so the call waits for nothing: the checker
+  says so at once rather than when the time limit runs out. A <code>receive(ms)</code>
+  or <code>send(v, ms)</code> gives its timeout result (<code>nil</code>, <code>false</code>) at once, as
+  it would after waiting.</li>
 </ul>
 <p>A failure is reported once, however many routines lead to it. A broken
 contract is told apart by the contract (its kind, label and routine). A
@@ -108,7 +115,12 @@ failure.</p>
   routines are called, inherited ones included, and its objects are made
   with each of its creation procedures. A class with no creation procedure
   is made with <code>create C</code>.</li>
-<li><code>FILE</code>'s free functions, as one more unit.</li>
+<li><code>FILE</code>'s free functions, as one more unit, with its lemmas
+  (<a href="verify.html#lemmas">Lemmas</a>). A lemma is called as a test of what it
+  states: its body never runs, but its <code>require</code> and <code>ensure</code> are checked,
+  at each call of it, in a test or in a routine that calls it. So a false
+  lemma, or a routine that calls one where its precondition does not hold,
+  is a failure, though a run of the program never checks either.</li>
 <li>Classes in files that <code>FILE</code> interns are used to make arguments, but not
   tested themselves.</li>
 </ul>
@@ -126,7 +138,8 @@ failure.</p>
   <code>--allow-effects</code> calls them all anyway.</li>
 <li>a parameter has a type no value can be made for: a bare <code>Function</code>, a
   <code>Function(...)</code> type whose result no generated function can give, or a
-  built-in class other than the scalar and collection types.</li>
+  built-in class other than the scalar and collection types, <code>Channel</code>,
+  <code>Task</code> and the atomics.</li>
 </ul>
 </section><section class="level2" id="generated-arguments"><h2 class="anchored" data-anchor-id="generated-arguments">Generated arguments</h2>
 <table class="caption-top table">
@@ -180,6 +193,18 @@ failure.</p>
 <tr class="odd">
 <td><code>Any</code></td>
 <td>An <code>Integer</code> or a <code>String</code></td>
+</tr>
+<tr class="even">
+<td><code>Channel[T]</code></td>
+<td>An empty buffered channel of capacity 1, 2 or 4: <code>create Channel[T].with_capacity(2)</code></td>
+</tr>
+<tr class="odd">
+<td><code>Task</code>, <code>Task[T]</code></td>
+<td>A task that has finished, with a generated result: <code>spawn do result := 3 end</code></td>
+</tr>
+<tr class="even">
+<td><code>Atomic_Integer</code>, <code>Atomic_Integer64</code>, <code>Atomic_Boolean</code>, <code>Atomic_Reference[T]</code></td>
+<td>One holding a generated value (<code>nil</code> sometimes, for <code>Atomic_Reference</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -318,7 +343,7 @@ kinds of failure.</p>
   be compiled.</li>
 </ul></section>
 </div>
-<div class="next-cards"><a class="next-card" href="compile.html"><small>← previous</small><b>Compiling</b></a><a class="next-card" href="format.html"><small>next →</small><b>Formatting</b></a></div>
+<div class="next-cards"><a class="next-card" href="compile.html"><small>← previous</small><b>Compiling</b></a><a class="next-card" href="verify.html"><small>next →</small><b>Verifying Contracts</b></a></div>
 </main>
 </div>
 </div>

@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verifying Contracts — Nex Command Reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../site.css">
+<script src="../../site.js"></script>
+<link rel="icon" type="image/svg+xml" href="../../assets/icons/nex.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/icons/nex-32.png">
+<link rel="apple-touch-icon" href="../../assets/icons/nex-180.png">
+</head>
+<body>
+<nav class="nav">
+<div class="wrap">
+<a class="brand" href="../../../nex.html"><img src="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-light="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-dark="../../assets/logo/nex-logo-concept-7-orbit-n-dark.svg" alt="">nex</a>
+<div class="nav-links">
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<a href="../../../nex.html#learn">Learn</a>
+<a href="../../../nex.html#install">Install</a>
+<a class="gh" href="https://github.com/vijaymathew/nex" target="_blank" rel="noopener">GitHub ↗</a>
+</div>
+<button class="toggle" id="theme" aria-label="Toggle dark mode" title="Toggle theme">🌙</button>
+</div>
+</nav>
+<div class="wrap">
+<header class="page-head">
+<span class="eyebrow">// commands</span>
+<h1>Verifying Contracts</h1>
+</header>
+<div class="doc">
+<aside class="side">
+<div class="ref-search">
+<input type="search" id="ref-q" placeholder="Search the commands…" aria-label="Search the commands" autocomplete="off">
+<div class="ref-results" id="ref-results"></div>
+</div>
+<details class="toc" open>
+<summary>Nex Command Reference</summary>
+<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html">Testing Against Contracts</a></li><li><a href="verify.html" class="on">Verifying Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
+</details>
+<details class="toc" open>
+<summary>On this page</summary>
+<ul>
+<li><a href="#try-it">Try it</a>
+<ul>
+<li><a href="#an-overflow-nobody-spots">An overflow nobody spots</a></li>
+<li><a href="#a-precondition-nobody-wrote">A precondition nobody wrote</a></li>
+<li><a href="#a-call-that-may-break-a-rule">A call that may break a rule</a></li>
+<li><a href="#a-key-that-may-be-missing">A key that may be missing</a></li>
+<li><a href="#a-class-that-must-stay-valid">A class that must stay valid</a></li>
+<li><a href="#a-loop-and-its-invariant">A loop and its invariant</a></li>
+<li><a href="#a-recursion-that-must-end">A recursion that must end</a></li>
+<li><a href="#checking-code-an-assistant-wrote">Checking code an assistant wrote</a></li>
+</ul></li>
+<li><a href="#what-it-proves">What it proves</a></li>
+<li><a href="#z3">Z3</a>
+<ul>
+<li><a href="#where-z3-comes-from">Where Z3 comes from</a></li>
+</ul></li>
+<li><a href="#proving-routines">Proving routines</a>
+<ul>
+<li><a href="#reals">Reals</a></li>
+<li><a href="#arrays">Arrays</a></li>
+<li><a href="#maps-and-sets">Maps and sets</a></li>
+<li><a href="#objects">Objects</a></li>
+<li><a href="#values-that-may-be-nil">Values that may be <code>nil</code></a></li>
+<li><a href="#generic-routines-and-classes">Generic routines and classes</a></li>
+<li><a href="#function-values">Function values</a></li>
+<li><a href="#match"><code>match</code></a></li>
+<li><a href="#constructors-and-class-invariants">Constructors and class invariants</a></li>
+<li><a href="#all-any-and-pure-functions"><code>all</code>, <code>any</code> and pure functions</a></li>
+<li><a href="#quantifiers">Quantifiers</a></li>
+<li><a href="#loops">Loops</a></li>
+<li><a href="#across-and-after"><code>across</code> and <code>after</code></a></li>
+<li><a href="#recursion">Recursion</a></li>
+<li><a href="#functions-as-definitions">Functions as definitions</a></li>
+<li><a href="#lemmas">Lemmas</a></li>
+<li><a href="#ghost-code">Ghost code</a></li>
+<li><a href="#running-what-z3-finds">Running what Z3 finds</a></li>
+</ul></li>
+<li><a href="#why-a-call-is-unknown">Why a call is unknown</a></li>
+<li><a href="#method-calls">Method calls</a></li>
+<li><a href="#what-is-not-verified">What is not verified</a></li>
+<li><a href="#options">Options</a></li>
+<li><a href="#exit-status">Exit status</a></li>
+</ul>
+</details>
+</aside>
+<main>
+<div class="prose">
+<pre class="text"><code class="language-text">nex verify FILE [options]
+</code></pre>
+<p><strong>Experimental.</strong> This is part of the work described in
+<a href="https://github.com/vijaymathew/nex/blob/main/docs/proposals/static-contracts.md">Static contracts</a>. What it can prove will
+grow, and its report may change.</p>
+<p>Shows, for every input and without running the program, which calls in
+<code>FILE</code> meet their callee's precondition, and which routines keep their own
+contracts and raise nothing on the way, such as an overflow. Where
+<a href="check.html"><code>nex check</code></a> runs the code to look for a failing example,
+<code>nex verify</code> reads it and shows that there is none.</p>
+<pre class="nex"><code class="language-nex">function percent(part, whole: Integer): Integer
+require
+  whole_positive: whole &gt; 0
+do
+  result := part * 100 / whole
+end
+
+function pick(items: Array[Integer], i: Integer): Integer
+require
+  in_range: i &lt; items.length
+do
+  result := items.get(i)
+end
+
+function report(items: Array[Integer], total, count, i: Integer)
+do
+  print(percent(total, count))
+  if count &gt; 0 then
+    print(percent(total, count))
+  end
+  print(pick(items, i))
+end
+</code></pre>
+<pre class="text"><code class="language-text">$ nex verify report.nex
+report.nex: 3 calls with preconditions
+  proved   1
+  failed   1
+  unknown  1
+
+  line 17   percent(total, count)  FAILED  whole_positive: whole &gt; 0
+            whole is count, which can be any Integer here; Z3 finds it fails when count is -992, and report([], 0, -992, 0) breaks it
+
+  line 21   pick(items, i)         in_range: i &lt; items.length
+            nothing here shows that i &lt; items.length holds; an `if` or a `require` that checks it would prove the call
+
+A proof assumes that the routine making the call was itself called with
+its precondition met. That is checked when the program runs, but not
+under --skip-contracts.
+
+report.nex: 2 routines, 3 obligations
+  proved   1
+  failed   2
+
+  percent, line 1
+    line 5    FAILED  `part * 100` fits in an Integer
+              percent(92233720368547759, 1) breaks it
+
+  pick, line 8
+    line 12   FAILED  `items.get(i)` is within the array
+              pick([], -1) breaks it
+</code></pre>
+<p>The first part is about <a href="#what-it-proves">calls</a>, and the second about the
+<a href="#proving-routines">routines</a> themselves, which needs <a href="#z3">Z3</a>. <code>pick</code>
+fails because its precondition allows a negative <code>i</code>.</p>
+<p>To see it at work, start with <a href="#try-it">Try it</a>. The rest of this page says
+in detail what <code>nex verify</code> can prove.</p>
+<section class="level2" id="try-it"><h2 class="anchored" data-anchor-id="try-it">Try it</h2>
+<p>Each program below is complete. Save it under the name given, and run <code>nex
+verify</code> on it. The first run downloads Z3, once (see <a href="#where-z3-comes-from">Where Z3 comes
+from</a>).</p>
+<section class="level3" id="an-overflow-nobody-spots"><h3 class="anchored" data-anchor-id="an-overflow-nobody-spots">An overflow nobody spots</h3>
+<p><code>middle.nex</code> finds the point halfway between two positions, as a binary
+search does:</p>
+<pre class="nex"><code class="language-nex">function middle(low, high: Integer): Integer
+require
+  ordered: 0 &lt;= low and low &lt;= high
+do
+  result := (low + high) / 2
+ensure
+  between: low &lt;= result and result &lt;= high
+end
+</code></pre>
+<pre class="text"><code class="language-text">$ nex verify middle.nex
+middle.nex: 0 calls with preconditions
+  proved   0
+
+middle.nex: 1 routine, 3 obligations
+  proved   2
+  failed   1
+
+  middle, line 1
+    line 5    FAILED  `low + high` fits in an Integer
+              middle(9223372036854775807, 9223372036854775807) breaks it
+</code></pre>
+<p>An <em>obligation</em> is something that must be true for the routine to work.
+This one has three: that <code>low + high</code> fits in an <code>Integer</code>, and the two
+halves of the work after it, the division and the postcondition. The last
+two are proved. The first fails, and the report gives a call that shows it.
+Few tests would try numbers that large.</p>
+<p>Add half the distance instead, and everything is proved:</p>
+<pre class="nex"><code class="language-nex">  result := low + (high - low) / 2
+</code></pre>
+<pre class="text"><code class="language-text">middle.nex: 1 routine, 4 obligations
+  proved   4
+</code></pre>
+</section><section class="level3" id="a-precondition-nobody-wrote"><h3 class="anchored" data-anchor-id="a-precondition-nobody-wrote">A precondition nobody wrote</h3>
+<p><code>clamp.nex</code> keeps a number within bounds:</p>
+<pre class="nex"><code class="language-nex">function clamp(x, low, high: Integer): Integer
+do
+  if x &lt; low then
+    result := low
+  elseif x &gt; high then
+    result := high
+  else
+    result := x
+  end
+ensure
+  in_range: low &lt;= result and result &lt;= high
+end
+</code></pre>
+<p>The code is what most people would write, and the report still finds a call
+that breaks the promise:</p>
+<pre class="text"><code class="language-text">  clamp, line 1
+    line 11   FAILED  in_range: low &lt;= result and result &lt;= high
+              clamp(-1, 0, -1) breaks it
+</code></pre>
+<p>The bounds are the wrong way round: nothing is both at least 0 and at most
+-1. The routine cannot keep its promise for such a call, so it should not
+accept one. Say so, and it is proved:</p>
+<pre class="nex"><code class="language-nex">function clamp(x, low, high: Integer): Integer
+require
+  ordered: low &lt;= high
+do
+</code></pre>
+</section><section class="level3" id="a-call-that-may-break-a-rule"><h3 class="anchored" data-anchor-id="a-call-that-may-break-a-rule">A call that may break a rule</h3>
+<p><code>scores.nex</code> runs, and prints <code>"Ada: 91"</code>. But is every call of <code>best</code> safe?</p>
+<pre class="nex"><code class="language-nex">function best(scores: Array[Integer]): Integer
+require
+  not_empty: scores.length &gt; 0
+do
+  result := scores.get(0)
+  across scores as s do
+    result := result.max(s)
+  end
+end
+
+function report(name: String, scores: Array[Integer])
+do
+  let top := best(scores)
+  print(name + ": " + top.to_string)
+end
+
+report("Ada", [72, 91])
+</code></pre>
+<pre class="text"><code class="language-text">scores.nex: 1 call with preconditions
+  proved   0
+  unknown  1
+
+  line 13   best(scores)  not_empty: scores.length &gt; 0
+            nothing here shows that scores.length &gt; 0 holds; an `if` or a `require` that checks it would prove the call
+</code></pre>
+<p><code>report</code> can be called with no scores, and <code>best</code> cannot. The answer is
+<em>unknown</em>, not <em>failed</em>: <code>report</code> prints, so <code>nex verify</code> does not run it to
+make sure. The reason says what would settle it. Check first, and the call
+is proved:</p>
+<pre class="nex"><code class="language-nex">  if scores.length &gt; 0 then
+    let top := best(scores)
+    print(name + ": " + top.to_string)
+  end
+</code></pre>
+</section><section class="level3" id="a-key-that-may-be-missing"><h3 class="anchored" data-anchor-id="a-key-that-may-be-missing">A key that may be missing</h3>
+<p><code>stock.nex</code> takes some of an item, or as many as there are:</p>
+<pre class="nex"><code class="language-nex">function take(stock: Map[String, Integer], item: String, wanted: Integer): Integer
+require
+  wanted_some: wanted &gt; 0
+do
+  result := wanted.min(stock.get(item))
+ensure
+  no_more: result &lt;= wanted
+end
+</code></pre>
+<pre class="text"><code class="language-text">  take, line 1
+    line 5    `stock.get(item)` gets a key the map holds
+              Z3 finds it fails when item is "", wanted is 1; take has a parameter of a type nex verify does not run
+</code></pre>
+<p>Nothing says the map holds <code>item</code>, and <code>get</code> raises when it does not. With
+a check, both obligations are proved:</p>
+<pre class="nex"><code class="language-nex">  if stock.contains_key(item) then
+    result := wanted.min(stock.get(item))
+  end
+</code></pre>
+</section><section class="level3" id="a-class-that-must-stay-valid"><h3 class="anchored" data-anchor-id="a-class-that-must-stay-valid">A class that must stay valid</h3>
+<p>An <code>Account</code> promises, in its invariant, never to be overdrawn:</p>
+<pre class="nex"><code class="language-nex">class Account
+  create
+    make(opening: Integer)
+    require
+      not_negative: opening &gt;= 0
+    do
+      balance := opening
+    end
+  feature
+    balance: Integer
+    withdraw(amount: Integer)
+    require
+      positive: amount &gt; 0
+    do
+      balance := balance - amount
+    ensure
+      taken: balance = old balance - amount
+    end
+  invariant
+    never_overdrawn: balance &gt;= 0
+end
+</code></pre>
+<pre class="text"><code class="language-text">  withdraw (Account), line 11
+    line 20   invariant never_overdrawn: balance &gt;= 0, where it ends
+              Z3 finds it fails when amount is 1, balance is 0
+</code></pre>
+<p>The constructor keeps the invariant, but <code>withdraw</code> does not: nothing stops
+it taking 1 from an empty account. The missing rule belongs in its
+precondition, and with it all five obligations are proved:</p>
+<pre class="nex"><code class="language-nex">    require
+      positive: amount &gt; 0
+      enough: amount &lt;= balance
+</code></pre>
+</section><section class="level3" id="a-loop-and-its-invariant"><h3 class="anchored" data-anchor-id="a-loop-and-its-invariant">A loop and its invariant</h3>
+<p>A loop may run any number of times, so a proof needs to know what stays
+true from one pass to the next. That is its invariant. Without one, little
+is known after the loop:</p>
+<pre class="nex"><code class="language-nex">function contains(items: Array[Integer], target: Integer): Boolean
+do
+  from
+    let i := 0
+  until
+    i = items.length or result
+  do
+    result := items.get(i) = target
+    i := i + 1
+  end
+ensure
+  found: result implies across items as x some x = target end
+  absent: not result implies across items as x all x /= target end
+end
+</code></pre>
+<pre class="text"><code class="language-text">  contains, line 1
+    line 8    `items.get(i)` is within the array
+              it depends on `i` after some passes of the loop at line 3, which has no invariant: add one that says what each pass keeps true
+    line 12   found: result implies across items as x some x = target end
+              it depends on `result` after some passes of the loop at line 3, which has no invariant: add one that says what each pass keeps true
+    line 13   absent: not result implies across items as x all x /= target end
+              it depends on `result` after some passes of the loop at line 3, which has no invariant: add one that says what each pass keeps true
+    line 3: this loop has no invariant, so after it nothing is known of result but that `until` holds
+    line 3: this loop has no variant, so nothing shows it ends
+</code></pre>
+<p>Say what each pass keeps true, for the positions already looked at, and
+what gets smaller:</p>
+<pre class="nex"><code class="language-nex">function contains(items: Array[Integer], target: Integer): Boolean
+do
+  from
+    let i := 0
+  invariant
+    in_range: 0 &lt;= i and i &lt;= items.length
+    seen: result implies across 0 |..| i - 1 as k some items.get(k) = target end
+    not_seen: not result implies across 0 |..| i - 1 as k all items.get(k) /= target end
+  variant
+    items.length - i
+  until
+    i = items.length or result
+  do
+    result := items.get(i) = target
+    i := i + 1
+  end
+ensure
+  found: result implies across items as x some x = target end
+  absent: not result implies across items as x all x /= target end
+end
+</code></pre>
+<p>All 21 obligations are proved: the search is right for every array and
+every target, and it always ends. For a loop over every element, <code>across
+... after</code> is often shorter:</p>
+<pre class="nex"><code class="language-nex">function largest(items: Array[Integer]): Integer
+require
+  not_empty: items.length &gt; 0
+do
+  result := items.get(0)
+  across items as item after seen
+  invariant
+    so_far: across seen as x all x &lt;= result end
+  do
+    if item &gt; result then
+      result := item
+    end
+  end
+ensure
+  upper: across items as x all x &lt;= result end
+end
+</code></pre>
+</section><section class="level3" id="a-recursion-that-must-end"><h3 class="anchored" data-anchor-id="a-recursion-that-must-end">A recursion that must end</h3>
+<p>A <code>variant</code> says what gets smaller at each recursive call:</p>
+<pre class="nex"><code class="language-nex">function gcd(a, b: Integer): Integer
+require
+  positive: a &gt; 0 and b &gt;= 0
+variant
+  b
+do
+  if b = 0 then
+    result := a
+  else
+    result := gcd(b, a % b)
+  end
+ensure
+  positive: result &gt; 0
+end
+</code></pre>
+<p>Everything here is proved, so <code>gcd</code> ends for every call its precondition
+allows. Now swap the arguments of the recursive call, a slip that is easy
+to make: <code>gcd(a % b, b)</code>. The report shows both things it breaks:</p>
+<pre class="text"><code class="language-text">gcd.nex: 1 call with preconditions
+  proved   0
+  failed   1
+
+  line 10   gcd(a % b, b)  FAILED  positive: a &gt; 0 and b &gt;= 0
+            a is a % b, which is from 0 to 9223372036854775806 here; b is 1 or more here; Z3 finds it fails when a is 1000, b is 1000, and gcd(1000, 1000) breaks it
+
+gcd.nex: 1 routine, 3 obligations
+  proved   2
+  failed   1
+
+  gcd, line 1
+    line 10   FAILED  the recursion ends: `gcd(a % b, b)` makes the variant of gcd smaller, and not below 0
+              gcd(999, 1000) breaks it
+</code></pre>
+</section><section class="level3" id="checking-code-an-assistant-wrote"><h3 class="anchored" data-anchor-id="checking-code-an-assistant-wrote">Checking code an assistant wrote</h3>
+<p>A contract is a good way to say what you want from an AI assistant, and
+<code>nex verify</code> a quick way to find out whether you got it:</p>
+<ol>
+<li>Write the header and the contract yourself, or read them closely if you
+   did not. A proof is only as good as the contract: <code>clamp</code> would also be
+   proved if it always returned <code>low</code>.</li>
+<li>Let the assistant write the body.</li>
+<li>Run <code>nex verify --strict FILE</code>, and give the assistant the report. It
+   names the line, the clause and, where there is one, a call that breaks
+   it, which is more to go on than "it does not work".</li>
+<li>Repeat until the command ends with status 0.</li>
+</ol>
+<p>Keep an eye on the contract while this goes on. An assistant can make a
+report clean by weakening the <code>ensure</code> or by asking for more in the
+<code>require</code>, so a change to either is yours to approve.</p>
+<p><code>--strict</code> counts what is unknown as well as what failed, which makes the
+command fit for a build script. For what stays unknown, use <a href="check.html"><code>nex
+check</code></a> and tests.</p>
+</section></section><section class="level2" id="what-it-proves"><h2 class="anchored" data-anchor-id="what-it-proves">What it proves</h2>
+<p>Each call of a routine with a <code>require</code> is checked against it. A call is:</p>
+<ul>
+<li><strong>proved</strong> when every clause of the precondition holds for every value
+  its arguments may have there;</li>
+<li><strong>failed</strong> when one clause holds for none of them, so the call always
+  fails, or when Z3 finds values that break it and running the routine
+  the call is in with them breaks it at this call (see <a href="#running-what-z3-finds">Running what Z3
+  finds</a>);</li>
+<li><strong>unknown</strong> otherwise. Each clause not proved is listed, with the reason.</li>
+</ul>
+<p>What is known of an argument comes from the code around the call:</p>
+<ul>
+<li>the routine's own <code>require</code>;</li>
+<li>the conditions of <code>if</code>, <code>elseif</code> and <code>when</code>, and the left side of <code>and</code>
+  and <code>implies</code>: <code>if b /= 0 then</code> proves a call that requires <code>b /= 0</code>;</li>
+<li>a guard: after <code>if n &lt;= 0 then raise "..." end</code>, <code>n</code> is positive;</li>
+<li>a loop: its body runs only while the <code>until</code> condition is false, and the
+  code after it knows the condition is true;</li>
+<li>a refinement type: a <code>q: Quantity</code> (<code>Integer where n: n &gt; 0</code>) is positive;</li>
+<li>the value a <code>let</code> or an assignment gave a variable: after <code>let size :=
+  10</code>, <code>size</code> is 10.</li>
+</ul>
+<p>The same holds for a <code>String</code>: what is known of one is its value, when it
+is one of a few, or else its length, and the values it cannot be. So
+inside <code>if name /= "" then</code>, a call requiring <code>name.length &gt; 0</code> is proved,
+and so is one requiring <code>s.length &gt;= 3</code> given <code>t + "!!!"</code>, whatever <code>t</code>
+is. Lengths are counted in characters, as <code>length</code> counts them.</p>
+<p>A <code>Real</code> is known as the numbers it may be between, and whether it may be
+<code>NaN</code>. Every comparison with <code>NaN</code> is false, so a comparison that holds
+rules <code>NaN</code> out, and one that fails does not: inside <code>if x &gt; 0.0 then</code>, a
+call requiring <code>x &gt;= 0.0</code> is proved, but inside <code>if not (x &lt; 0.0) then</code>
+it is unknown, since <code>x</code> may be <code>NaN</code> there. Arithmetic follows the
+doubles: <code>x - 1.0</code> of an <code>x</code> above 1.0 is positive, a divisor that may be
+zero gives an infinity or <code>NaN</code>, and nothing raises.</p>
+<p>A condition the code has already checked is known too. Inside <code>if
+is_cell_name(name) then</code>, a call that requires <code>is_cell_name(name)</code> is
+proved, and inside <code>if g.has_node(n) then</code>, a call <code>g.degree(n)</code> whose
+method requires <code>has_node(n)</code> is proved. A quantifier counts as the same
+condition whatever its variable is named: inside `if across a as v all v</p>
+<blockquote>
+<p>0 end then<code>, a call that requires</code>across xs as x all x &gt; 0 end<code>of</code>a`
+is proved. A method's precondition is read
+on the object the method is called on. A checked condition stops being
+known where a variable it reads is assigned, and, when it reads objects,
+fields or top-level variables, wherever something may change:</p>
+</blockquote>
+<ul>
+<li>an assignment to a field or a top-level variable;</li>
+<li>a call of a routine that may change something, itself or through the
+  routines it calls, including any redefinition in an heir. Changing a
+  collection that the routine made itself does not count;</li>
+<li>a command of a built-in collection, such as <code>add</code>, <code>put</code> or <code>remove</code>;</li>
+<li>a call of a function value, or of a feature added by <code>extend</code>.</li>
+</ul>
+<p>This is coarse: a change to any object stops every condition on objects,
+even one about another object. Code in a loop, or in a block that can
+<code>retry</code>, may run again, so a change later in it counts too. A program
+that starts tasks keeps no conditions on objects, since a task may change
+an object at any time.</p>
+<p>A condition that reads only numbers, characters, Booleans and strings
+stops being known only where a variable it reads is assigned, so long as
+the functions it calls are pure. A function is pure when it reads no
+top-level variable, calls no routine of a class, no feature added by
+<code>extend</code> and no function value it was given, does not start tasks or call
+Java, and calls only pure functions, so that it gives the same answer each
+time for the same values.</p>
+<p><code>nex verify</code> relies on <code>equals</code>, <code>hash</code>, <code>compare</code> and <code>to_string</code>
+changing nothing, since collections, <code>print</code> and <code>+</code> call them where no
+call shows. It checks every one in the program, and when one may change
+something, it keeps no conditions on objects.</p>
+<p>The compiler uses the same facts to reject a call that can never meet its
+precondition, except for the last item, a <code>let</code>'s value, and for checked
+conditions. A <code>let</code>'s value is left out so that a program can still put a
+bad value in a variable to show a precondition failing when it runs.
+<code>nex verify</code> reports such a call as failed. So far the values of variables
+are followed only for <code>Integer</code>, <code>Boolean</code>, <code>String</code> and <code>Real</code>.</p>
+<p>In the example above, the second call to <code>percent</code> is proved, since
+<code>count</code> is 1 or more inside the <code>if</code>.</p>
+<p>A call no state can reach, such as one inside <code>if n &gt; 10 and n &lt; 5</code>, is
+proved, and <code>--all</code> shows it as never reached.</p>
+</section><section class="level2" id="z3"><h2 class="anchored" data-anchor-id="z3">Z3</h2>
+<p>What the values and conditions above do not prove, <code>nex verify</code> asks
+<a href="https://github.com/Z3Prover/z3">Z3</a>, a solver, when it finds one. Z3 can
+relate one variable to another, which the values alone cannot: inside <code>if
+a &lt; b then</code>, a call requiring <code>low &lt;= high</code> of <code>span(a, b)</code> is proved,
+and so is <code>span(other.length, name.length)</code> inside <code>if name.length &gt;
+other.length then</code>. A call Z3 proves is listed by <code>--all</code> as <em>proved by
+Z3</em>.</p>
+<p>Z3 is given what is known at the call: the values of the variables and
+the conditions checked there, as above. It must also show that checking
+the precondition raises nothing: that no operation overflows, and no
+divisor is 0. A condition with a part it cannot be given is not asked; a
+known condition with one is left out of what Z3 is told.</p>
+<p>When Z3 finds values for which the call fails, the reason says so:
+<em>Z3 finds it fails when a is 5, b is 3</em>. Such values may be impossible in
+practice, when something that rules them out is not known at the call. So
+<code>nex verify</code> runs the code with them before it calls anything failed: see
+<a href="#running-what-z3-finds">Running what Z3 finds</a>.</p>
+<p><code>nex verify</code> looks for Z3 in this order: the path in the <code>NEX_Z3</code>
+variable; the copy Nex installs, in <code>~/.nex/z3/bin</code>; <code>z3</code> on the <code>PATH</code>.
+Without it, only the values and conditions are used, and the report says
+so. Each question has a limit on Z3's count of its own work, not on time,
+so that a slow machine gets the same answers as a fast one. The limit is
+smaller for a question about a <code>String</code>'s features beyond its length:
+Z3 can spend a minute on one it cannot answer. It is smaller too, though
+less so, for one that converts between <code>Integer</code>s and <code>String</code>s. A
+question about <code>Real</code>s has the full limit, whatever else it is about,
+unless it is also about every element of something (<code>all</code>, <code>any</code>).</p>
+<section class="level3" id="where-z3-comes-from"><h3 class="anchored" data-anchor-id="where-z3-comes-from">Where Z3 comes from</h3>
+<p>Nex uses one release of Z3, 5.5.0, so that everyone gets the same answers.
+The installers download it, and so does <code>nex verify</code> the first time it
+runs, unless <code>NEX_Z3</code> names a Z3 or <code>--no-z3</code> is given:</p>
+<pre class="text"><code class="language-text">$ nex verify report.nex
+Getting Z3 5.5.0 for nex verify (40 MB, once)...
+Installed Z3 in /home/ada/.nex/z3
+report.nex: 3 calls with preconditions
+...
+</code></pre>
+<p>The download is checked against a checksum that Nex holds, and is not used
+if it does not match. It goes in <code>~/.nex/z3</code>, with Z3's license. <code>nex
+verify --install-z3</code> downloads it and does nothing else.</p>
+<p>There is a build of Z3 for Linux (x64 with glibc 2.27 or later, arm64 with
+glibc 2.38 or later), macOS 13 or later, and Windows, on x64 and arm64. On
+other systems, such as Alpine Linux, which uses musl, <code>nex verify</code> says so
+and uses only values and conditions. Install Z3 another way there, such as
+<code>apk add z3</code>, and <code>nex verify</code> finds it on the <code>PATH</code>.</p>
+<p>When the Z3 used is not 5.5.0, the report ends by saying so, since
+another version may prove more or less.</p>
+</section></section><section class="level2" id="proving-routines"><h2 class="anchored" data-anchor-id="proving-routines">Proving routines</h2>
+<p>With Z3, <code>nex verify</code> also checks the body of each routine against its
+contract, for every input its precondition allows. Each of these is an
+<em>obligation</em>:</p>
+<ul>
+<li>each operation that may raise: an <code>Integer</code> result that does not fit in
+  64 bits (<code>abs</code> of the least <code>Integer</code> among them), a division by 0,
+  <code>MIN / -1</code>, a negative exponent given to <code>^</code>, a position given to
+  <code>char_at</code> or <code>substring</code> that is outside the string, and one given to an
+  array's <code>get</code>, <code>set</code>, <code>add_at</code> or <code>remove</code> that is outside the array.
+  Each is an obligation even where a part of it is something <code>nex verify</code>
+  does not follow, as in <code>100 / r.to_real.round</code>: it is then unknown, with
+  that part as the reason, unless running the routine shows it failing.
+  Z3 is not given powers, so whether <code>a ^ b</code> fits is known only for two
+  numbers written out, as <code>2 ^ 10</code>;</li>
+<li>each <code>assert</code>;</li>
+<li>each clause of the <code>ensure</code>, where the body ends. A postcondition that
+  overflows fails too, though <code>result</code> is right.</li>
+</ul>
+<pre class="text"><code class="language-text">report.nex: 3 routines, 4 obligations
+  proved   2
+  failed   1
+  unknown  1
+
+  average, line 1
+    line 3    FAILED  `a + b` fits in an Integer
+              average(1, 9223372036854775807) breaks it
+
+  safe_name, line 15
+    line 21   named: result /= ""
+              it depends on `name.to_upper`, which nex verify does not follow yet
+</code></pre>
+<p>What is known at each obligation is the precondition, the <code>if</code> tests that
+lead to it, and what the code before it does. After <code>if n &lt; 0 then raise
+"..." end</code>, <code>n</code> is not negative. A call of a function is judged by its
+contract: where the call runs, its <code>require</code> held and its <code>ensure</code> holds,
+since both are checked when the program runs. So a proof assumes contracts
+are checked, which is not so under <code>--skip-contracts</code>. A recursive call is
+judged the same way: the proof says the result is right <em>if</em> the routine
+returns. That it does return is shown by its variant (see
+<a href="#recursion">Recursion</a>).</p>
+<p>A routine is proved when each of its parameters is an <code>Integer</code>, a
+<code>Boolean</code>, a <code>String</code>, a <code>Char</code>, a <code>Real</code>, an <code>Array</code> of one of these, or an object
+of one of the program's classes (see <a href="#objects">Objects</a>), and it has no
+<code>rescue</code>. What <code>nex verify</code> does not follow yet is reported instead of
+guessed at:</p>
+<ul>
+<li>a field of a type not followed, or a feature call other than these: of
+  a <code>String</code>, <code>length</code>, <code>index_of</code>, <code>contains</code>, <code>starts_with</code>,
+  <code>ends_with</code>, <code>substring</code>, <code>char_at</code>, <code>trim</code>, <code>to_integer</code> and
+  <code>to_string</code>; of an <code>Integer</code>, <code>to_string</code>, <code>to_integer</code>, <code>to_real</code>,
+  <code>abs</code>, <code>min</code> and <code>max</code>; of a <code>Real</code>, those under <a href="#reals">Reals</a>; of a
+  <code>Char</code>, <code>to_string</code> and <code>to_integer</code>; of a <code>Boolean</code>, <code>to_string</code>; and
+  of an array (see <a href="#arrays">Arrays</a>). The reason names it;</li>
+<li>a block with a <code>rescue</code>: what it asks is not checked, and what it
+  assigns is not known after it.</li>
+</ul>
+<p><code>length</code>, <code>index_of</code>, <code>substring</code> and <code>char_at</code> count characters, as Nex
+does, even one such as 😀 that Java holds as two. <code>Char</code>s are compared by
+their code, as Nex compares them.</p>
+<pre class="nex"><code class="language-nex">function first_word(text: String): String
+  require
+    has_space: text.contains(" ")
+  do
+    result := text.substring(0, text.index_of(" "))
+  ensure
+    shorter: result.length &lt; text.length
+    prefix: text.starts_with(result)
+  end
+</code></pre>
+<p>Here the call of <code>substring</code> is proved to be within <code>text</code>, and both
+postconditions hold. Without <code>has_space</code>, <code>index_of</code> may give -1, and
+<code>nex verify</code> runs <code>first_word("")</code>, which raises.</p>
+<p><code>to_string</code> of an <code>Integer</code> is its digits, with a <code>-</code> before them when it
+is negative. So <code>label</code>, in the file the report above is of, is proved:</p>
+<pre class="nex"><code class="language-nex">function label(n: Integer): String
+  require
+    small: n &gt;= 0 and n &lt; 1000
+  do
+    result := "#" + n.to_string
+  ensure
+    short: result.length &lt;= 4
+  end
+</code></pre>
+<p><code>trim</code> removes what Nex removes: every character Java counts
+as whitespace, not only spaces. <code>to_integer</code> of a <code>String</code> is known when
+the string is digits, with or without a <code>-</code> before them, whose value fits
+in an <code>Integer</code>. Nex parses more than that (<code>1_000</code>, <code>0x1f</code>, spaces around
+the number), but what those give is not followed. A string that is no
+number makes <code>to_integer</code> raise, and that is the one raise that is not an
+obligation: Nex has no way to test a string first, so no precondition could
+meet it, and the string is most often input. Nex itself does not parse
+<code>"-9223372036854775808"</code>, the least <code>Integer</code>: it reads the digits after
+the <code>-</code> first, and as a positive number they are too large. So <code>n.to_string.to_integer = n</code> is not
+proved for every <code>n</code>. Where <code>n</code> is known to be small, as in <code>-1000 &lt; n and
+n &lt; 1000</code>, it is; over the whole range of <code>Integer</code>, Z3 gives up.</p>
+<p>Every proof is checked by the tests against running the routine for each
+input in small ranges.</p>
+<section class="level3" id="reals"><h3 class="anchored" data-anchor-id="reals">Reals</h3>
+<p>A <code>Real</code> is followed as the double it is, with each operation rounding as
+the runtime's does, so nothing is proved that holds of real numbers but
+not of doubles: <code>x = x</code> is false when <code>x</code> is <code>NaN</code>, and <code>(a + b) - b = a</code>
+is not proved. <code>+ - * /</code>, negation, the comparisons, <code>abs</code>, <code>min</code>, <code>max</code>
+and <code>sqrt</code> are followed, and an <code>Integer</code> with a <code>Real</code>, or <code>to_real</code> of
+one, is its double. The other features of a <code>Real</code> give a double nothing
+is known of. Nothing on a <code>Real</code> raises but <code>round</code>, <code>floor</code>, <code>ceiling</code>
+and <code>truncate</code>, which raise for <code>NaN</code>, the infinities and a value with no
+<code>Integer</code>; each is an obligation.</p>
+<pre class="nex"><code class="language-nex">function half(x: Real): Integer
+  require
+    small: x &gt;= 0.0 and x &lt;= 1000.0
+  do
+    result := (x / 2.0).round
+  end
+</code></pre>
+<p>Here <code>round</code> is proved to have a value. Without <code>small</code>, the obligation
+fails: Z3 finds a double too large for an <code>Integer</code>, such as
+<code>1.1235582092889474E307</code>, and running <code>half</code> with it raises.</p>
+<p>A run with a <code>Real</code> Z3 found writes it as the double it is: <code>NaN</code> as
+<code>(0.0 / 0.0)</code>, and the infinities as <code>(1.0 / 0.0)</code> and <code>(-1.0 / 0.0)</code>.
+Z3 decides comparisons and sums quickly, but often gives up on a product
+or a quotient of two values; a map with <code>Real</code> keys and a set of <code>Real</code>s
+are not followed. In a call's precondition, a <code>Real</code> is still decided only
+by what is known of its range (see <a href="#what-it-proves">What it proves</a>).</p>
+</section><section class="level3" id="arrays"><h3 class="anchored" data-anchor-id="arrays">Arrays</h3>
+<p>An array of <code>Integer</code>s, <code>Boolean</code>s, <code>String</code>s, <code>Char</code>s or <code>Real</code>s is followed:
+its <code>length</code>, <code>is_empty</code>, <code>get</code>, <code>set</code>, <code>add</code>, <code>add_at</code> and <code>remove</code>, the
+new arrays <code>reverse</code>, <code>clone</code>, <code>take</code>, <code>drop</code>, <code>slice</code>, <code>concat</code> and
+<code>sort</code> make (what <code>sort</code> puts where is not followed), <code>[a, b]</code>, and
+<code>create Array.filled</code>. A <code>slice</code> whose start, counted from the end when it
+is negative, comes after its end raises, and is checked not to.</p>
+<pre class="nex"><code class="language-nex">function push(xs: Array[Integer], v: Integer)
+  do
+    xs.add(v)
+  ensure
+    longer: xs.length = old xs.length + 1
+    last: xs.get(xs.length - 1) = v
+  end
+</code></pre>
+<p>Both postconditions of <code>push</code> are proved, and so is that <code>xs.get(...)</code> is
+within the array.</p>
+<p>An array is shared, not copied: after <code>let ys := xs</code>, a change made
+through <code>ys</code> is seen through <code>xs</code>. Two parameters may be one array too,
+and <code>nex verify</code> takes that into account:</p>
+<pre class="text"><code class="language-text">  aliasing, line 31
+    line 38   FAILED  still_one: xs.get(0) = 1
+              aliasing(xs, xs) where xs is [0] breaks it
+</code></pre>
+<p>Here <code>aliasing</code> sets <code>xs.get(0)</code> to 1 and then <code>ys.get(0)</code> to 2, which is
+not 1 when <code>xs</code> and <code>ys</code> are one array. A new array, such as <code>[1, 2]</code>, is
+none of those there were before it.</p>
+<p>A call that may change an array, by its own body or by what it calls,
+may change any array: after it, what every array holds and how long it
+is are unknown, beyond what the callee's <code>ensure</code> says. One that changes
+only fields keeps them (see <a href="#objects">Objects</a>). Whether a call may change something is worked out
+as it is for a checked condition on an object (see <a href="#what-it-proves">What it
+proves</a>): <code>print</code> and a function that changes nothing do
+not. A program that starts tasks may have any array changed at
+any time, so there nothing any array holds is known.</p>
+<p><code>=</code> on two arrays compares what they hold, which is not followed yet: it
+is neither proved nor relied on. When an array parameter is given to a
+run, Z3 is asked for one of at most 8 elements.</p>
+</section><section class="level3" id="maps-and-sets"><h3 class="anchored" data-anchor-id="maps-and-sets">Maps and sets</h3>
+<p>A <code>Map</code> whose keys are <code>Integer</code>s, <code>Boolean</code>s, <code>String</code>s or <code>Char</code>s, and
+whose values are of one of those kinds, an array of them, or an object of
+the program, is followed; so is a <code>Set</code> of those kinds. Of a map: <code>size</code>,
+<code>is_empty</code>, <code>contains_key</code>, <code>get</code>, <code>try_get</code>, <code>put</code> and <code>set</code>, <code>remove</code>,
+<code>keys</code>, <code>values</code> and <code>clone</code>; of a set: <code>size</code>, <code>is_empty</code>, <code>contains</code>,
+<code>add</code>, <code>remove</code>, <code>union</code>, <code>intersection</code>, <code>difference</code>,
+<code>symmetric_difference</code>, <code>to_array</code> and <code>clone</code>. So are <code>{k: v}</code>, <code>#{a,
+b}</code>, <code>create Map[K, V]</code>, <code>create Set[T]</code> and <code>create Set[T].from_array</code>.
+A map's <code>get</code> of a key it does not hold raises, and is checked not to:</p>
+<pre class="nex"><code class="language-nex">function bump(counts: Map[String, Integer], w: String)
+  require
+    small: counts.try_get(w, 0) &lt; 1000
+  do
+    counts.put(w, counts.try_get(w, 0) + 1)
+  ensure
+    has: counts.contains_key(w)
+    one_more: counts.get(w) = old counts.try_get(w, 0) + 1
+  end
+</code></pre>
+<pre class="text"><code class="language-text">  bump, line 1
+    line 5    `counts.try_get(w, 0) + 1` fits in an Integer
+              proved by Z3
+    line 7    has: counts.contains_key(w)
+              proved by Z3
+    line 8    `counts.get(w)` gets a key the map holds
+              proved by Z3
+    ...
+</code></pre>
+<p>What <code>keys</code>, <code>values</code> and <code>to_array</code> hold is not followed, only how many
+there are. A
+map or a set is shared, as an array is: two names may be one map, and a
+new one is none of those there were. A call that may change an array, a
+map or a set may change any of them. <code>=</code> on two maps or sets compares
+what they hold, which is not followed.</p>
+<p>A function with a map or a set parameter is not run, so Z3's values that
+break one of its obligations are not confirmed. One that only makes maps
+is: <code>get</code> of a key a literal lacks is reported failed.</p>
+</section><section class="level3" id="objects"><h3 class="anchored" data-anchor-id="objects">Objects</h3>
+<p>An object of one of the program's own classes is followed, and so is a
+routine that takes, returns or makes such objects. An object of a generic
+class is followed only in the class's own routines (see <a href="#generic-routines-and-classes">Generic routines
+and classes</a>). <code>?Account</code>, an object or <code>nil</code>, is
+followed too. Each field that holds an <code>Integer</code>, a <code>Boolean</code>, a <code>String</code>,
+a <code>Char</code>, an array of one of these or another object is known as it is
+assigned and read, of <code>this</code> and of any other object; so is <code>old</code> of one.
+A class's constant is its value, <code>Account.LIMIT</code> as well as <code>LIMIT</code>.</p>
+<pre class="nex"><code class="language-nex">function richest(a, b: Account): Account
+  do
+    if a.balance &gt;= b.balance then
+      result := a
+    else
+      result := b
+    end
+  ensure
+    one_of_them: result == a or result == b
+    largest: result.balance &gt;= a.balance and result.balance &gt;= b.balance
+  end
+</code></pre>
+<p>Both postconditions are proved. <code>==</code> and <code>!=</code> ask whether two names are
+one object; <code>= nil</code> and <code>/= nil</code> whether one is <code>nil</code>. <code>=</code> between two
+objects calls their <code>equals</code>, which is not followed. An object that is not
+<code>?</code> is never <code>nil</code>: Nex sees to it that each such field is set before it
+is read. A new object, from <code>create</code>, is none of those that already exist.</p>
+<p>Two names may be one object, as two names may be one array: after
+<code>a.set_balance(1)</code> and <code>b.set_balance(2)</code>, <code>a.balance</code> is 2 when <code>a</code> and
+<code>b</code> are one object. Z3's values say so, as in "a and b are the same
+object", and give the fields' values, as in "a.balance is 0", or "balance
+is 0" for <code>this</code>'s. A routine that takes an object is not run with the
+values Z3 finds, since they give no object to run it with.</p>
+<p>A call of a method is judged by its contract, with <code>this</code> the object it is
+called on. Its postcondition holds after the call. Its precondition is
+known to hold there only when no class redefines the method, since a
+redefinition may accept more, and only when the method itself is no
+redefinition. For the same reason, a redefinition's own <code>require</code> is not
+assumed where its body starts. A query that a subclass redeclares as a
+field is judged by nothing: reading the field checks no postcondition.
+A query that changes nothing, that no class redefines and that redefines
+none, is followed into its body, as a pure function is: <code>p.sum</code>, whose body is <code>result := a + b</code>, is known to be `p.a</p>
+<ul>
+<li>p.b` without a postcondition saying so.</li>
+</ul>
+<p>What each routine may change is worked out from its body, and from what
+the routines it calls may change: a field of the object it runs on, a field
+of an object passed to it, a field of any object, what the arrays hold, or
+anything. A call of a method may run any redefinition of it, so it may
+change what any of them may. After a call, only what it may change is
+forgotten. After <code>a.reset</code>, whose body assigns <code>balance</code>, <code>a.balance</code> is
+unknown, but <code>b.balance</code> is kept when <code>a != b</code> is known, and every other
+field of <code>a</code> is kept:</p>
+<pre class="nex"><code class="language-nex">function other_kept(a, b: Account): Boolean
+  require
+    apart: a != b
+    five: b.balance = 5
+  do
+    a.reset
+    result := true
+  ensure
+    b_kept: b.balance = 5
+  end
+</code></pre>
+<p>Without <code>apart</code>, <code>a</code> and <code>b</code> may be one object, and <code>b_kept</code> is unknown.
+A field of an object held in a field, or in a parameter the routine
+assigns, may be any object's. A call-back, or a call <code>nex verify</code> cannot
+see into, may change anything; a call of a function value, what any <code>fn</code> or
+function of its type may (see <a href="#function-values">Function values</a>), and so may a
+call on a collection when its elements' <code>equals</code>, <code>hash</code> or <code>compare</code> may
+change something. Output, and the commands of a <code>Map</code> or a <code>Set</code>, change
+nothing <code>nex verify</code> follows. A statement <code>nex verify</code> does not follow
+forgets the field it assigns, of every object.</p>
+<p>A loop forgets what its body may change, of any object, unless its
+invariant says what it holds. A <code>fn</code> that assigns a field changes it when
+it is called, so a call given one may change anything.</p>
+</section><section class="level3" id="values-that-may-be-nil"><h3 class="anchored" data-anchor-id="values-that-may-be-nil">Values that may be <code>nil</code></h3>
+<p>A value of a detachable type, <code>?Integer</code>, <code>?Boolean</code>, <code>?String</code>, <code>?Char</code> or a
+type parameter's <code>?T</code>, is <code>nil</code> or a value of its type. A proof reads its
+value only where Nex lets the program read it: after a check that it is not
+<code>nil</code>.</p>
+<pre class="nex"><code class="language-nex">function inc(x: ?Integer): Integer
+  do
+    if x /= nil and x &lt; 100 then
+      result := x + 1
+    end
+  ensure
+    nil_zero: x = nil implies result = 0
+  end
+
+function wrap(n: Integer): ?Integer
+  do
+    if n &gt; 0 then
+      result := n
+    end
+  ensure
+    kept: n &gt; 0 implies result = n
+    none: n &lt;= 0 implies result = nil
+  end
+</code></pre>
+<p>Every obligation of both is proved. <code>x = 5</code> is false where <code>x</code> is <code>nil</code>, and
+a field or <code>result</code> of such a type starts as <code>nil</code>. A field <code>value: ?V</code> of a
+generic class is a <code>?Integer</code> in a <code>Box[Integer]</code>. Two values of <code>?T</code> are
+not compared, as two of <code>T</code> are not. A routine that takes such a value is
+not run to confirm what Z3 finds.</p>
+</section><section class="level3" id="generic-routines-and-classes"><h3 class="anchored" data-anchor-id="generic-routines-and-classes">Generic routines and classes</h3>
+<p>A generic function, and each routine of a generic class, is proved once, for
+every type its type parameters may be. A value of a type parameter <code>T</code> is one
+nothing is known of, and an <code>Array[T]</code> is followed as an <code>Array[Integer]</code> is.</p>
+<pre class="nex"><code class="language-nex">function index_of[T](xs: Array[T], x: T): Integer
+  do
+    result := -1
+    across 0 |..| xs.length - 1 as i
+    invariant
+      range: -1 &lt;= result and result &lt; xs.length
+    do
+      if result = -1 and xs.get(i) = x then
+        result := i
+      end
+    end
+  ensure
+    in_range: -1 &lt;= result and result &lt; xs.length
+  end
+</code></pre>
+<p>Every obligation of <code>index_of</code> is proved. Nothing is known of <code>=</code> on <code>T</code>,
+not even that <code>x = x</code>: <code>T</code> may be <code>Real</code>, and a <code>NaN</code> is not equal to
+itself. So a postcondition <code>result = xs.get(0)</code> after <code>result := xs.get(0)</code>
+is unknown in a generic routine; <code>==</code> on <code>T</code> is not followed either.</p>
+<p>A call of a generic function is judged by its contract with <code>T</code> the type its
+arguments give: after <code>first := first_or(xs, n)</code> with <code>xs</code> an
+<code>Array[Integer]</code>, its postcondition <code>result = xs.get(0)</code> is about
+<code>Integer</code>s, and <code>=</code> is equality. A generic function is never followed into
+its body, used as a definition, or run to confirm what Z3 finds.</p>
+<p>A generic class's fields of a type parameter are followed in the class's own
+routines, as values of <code>T</code>. An object of a generic type given type
+arguments, such as a parameter <code>b: Box[Integer]</code> or <code>create
+Box[Integer].make(5)</code>, is followed too, and so is a subclass that gives the
+parameter a type (<code>class Int_Box inherit Box[Integer]</code>): there <code>value</code> is an
+<code>Integer</code>, and a call such as <code>b.put(7)</code> is judged by <code>put</code>'s contract with
+<code>T</code> an <code>Integer</code>.</p>
+<pre class="nex"><code class="language-nex">function put_then_read(b: Box[Integer]): Integer
+  do
+    b.put(7)
+    result := b.value * 2
+  ensure
+    fourteen: result = 14
+  end
+</code></pre>
+<p>If <code>put</code> ensures <code>value = v</code>, every obligation of <code>put_then_read</code> is proved,
+although <code>put</code>'s own postcondition is unknown in <code>Box</code>, where <code>=</code> is on <code>T</code>.
+<code>Box[T]</code> written in <code>Box</code>'s own code, or with a generic routine's type
+parameters of the same names, is the class itself.</p>
+<p>A type parameter constrained by <code>Comparable</code>, <code>T -&gt; Comparable</code>, can be
+ordered with <code>&lt;</code> and the others, and nothing is known of what that gives:
+a class's <code>compare</code> is the program's own code. So a routine such as
+<code>count_less(xs, x)</code> has its other obligations proved, and a postcondition
+that depends on the order, such as "the list stays sorted", stays unknown.</p>
+</section><section class="level3" id="function-values"><h3 class="anchored" data-anchor-id="function-values">Function values</h3>
+<p>A parameter, local, result or field of a function type is followed: a
+routine that takes or returns a function is proved. Nothing is known of a
+function value, but what a call of it may change: what any <code>fn</code> literal or
+free function of the program of its type may change, since it may be any of
+them. A program is checked whole, so they are all known.</p>
+<pre class="nex"><code class="language-nex">function map_into(xs: Array[Integer], f: Function(Integer): Integer): Array[Integer]
+  do
+    result := []
+    from
+      let i := 0
+    invariant
+      grown: result.length = i and 0 &lt;= i and i &lt;= xs.length
+    variant
+      xs.length - i
+    until
+      i &gt;= xs.length
+    do
+      result.add(f(xs.get(i)))
+      i := i + 1
+    end
+  ensure
+    same: result.length = xs.length
+  end
+</code></pre>
+<p>Every obligation of <code>map_into</code> is proved where no <code>fn</code> or function that
+takes an <code>Integer</code> changes an array: <code>xs</code> and <code>result</code> are then as the loop
+left them after each call of <code>f</code>. Where one does, such as a <code>fn</code> that adds
+to an array it was written with, the invariant is unknown after each pass.
+A <code>fn</code> written in a routine of a class may change the fields of its object;
+a call of a function value may then change that field of any object.</p>
+<p>Of what a call of a function value returns nothing is known, and its
+precondition is not checked: it is the <code>fn</code>'s, which is not known. In a
+lemma or ghost code a call of one is an obligation nothing shows, since it
+may not return. A built-in feature that calls a function it is given, such
+as an array's <code>map</code>, may change anything.</p>
+</section><section class="level3" id="match"><h3 class="anchored" data-anchor-id="match"><code>match</code></h3>
+<p>A <code>match</code> on an object is followed clause by clause. Each object is of a
+class that never changes, the class it was made of, which is below the type
+it is held as. A clause is taken where the object is of the clause's class
+or one below it, its guard holds, and no earlier clause was taken.</p>
+<pre class="nex"><code class="language-nex">function sides_of(s: Shape): Integer
+  do
+    match s of
+      Circle then result := 0
+      Square then result := 4
+    end
+  ensure
+    known: result = 0 or result = 4
+  end
+</code></pre>
+<p>If <code>Circle</code> and <code>Square</code> are the only classes below <code>Shape</code> that are not
+deferred, every obligation of <code>sides_of</code> is proved. With no <code>else</code>, that
+some clause is taken is an obligation, "a clause of <code>match s</code> is taken":
+otherwise Nex raises <code>No_Matching_Clause</code>. Over a sealed class with no
+guards, the type checker has already made sure of it. A clause naming type
+arguments, such as <code>Ok[Integer, String]</code>, tests them too, which is not
+followed: nothing is known of whether that part holds.</p>
+<p>A <code>match</code> is not followed when its object is not, when a guard or a
+pattern may change something, so that a later clause would start
+elsewhere, or when two classes of the program share a name.</p>
+</section><section class="level3" id="constructors-and-class-invariants"><h3 class="anchored" data-anchor-id="constructors-and-class-invariants">Constructors and class invariants</h3>
+<p>A constructor is proved too. It starts on a new object, none of those
+passed to it, with each field at its type's default: 0, <code>false</code>, <code>""</code>, a
+new empty array, or <code>nil</code>; an attached object field has no value until the
+constructor gives it one. A call of the parent's constructor,
+<code>Parent.make(...)</code> or <code>super.make(...)</code>, runs it on the object, as its
+contract says.</p>
+<p>A class's invariant is assumed where Nex checks it, and is an obligation
+where Nex checks it next. Nex checks it when <code>create</code> makes an object, and
+when each qualified call (<code>a.deposit(5)</code>, <code>this.deposit(5)</code>) starts and
+ends; an unqualified call (<code>deposit(5)</code>, <code>super.deposit(5)</code>,
+<code>Account.deposit(5)</code>) checks nothing, unless it is made in a <code>fn</code>, and no
+call checks one while an invariant is being checked. So:</p>
+<ul>
+<li><strong>Where a constructor ends</strong>, the invariant is an obligation, and so is
+  it where a method ends, unless every call of it is unqualified.</li>
+<li><strong>Where a method starts</strong>, <code>this</code>'s invariant is assumed, unless some
+  class calls the method unqualified, or an invariant's clause may reach
+  it: then it may run while the invariant is broken.</li>
+<li><strong>Before a qualified call</strong> <code>a.m(...)</code>, <code>a</code>'s invariant is an
+  obligation, and after it, it is assumed. So it is after <code>create</code>.</li>
+<li><strong>Where a routine starts</strong>, the invariant of each object passed to it
+  is assumed, as most verifiers do: the one thing assumed that no check
+  of Nex's guarantees. In a method that may run while <code>this</code>'s does not
+  hold, it is assumed of a parameter only where it is not <code>this</code>. The
+  report notes it: "assumes the invariants of <code>a</code>, as passed in".</li>
+</ul>
+<p>An object of a class may be of any class below it, whose invariant Nex
+checks. So what is an obligation is the invariant of the class and of
+each class below it that may run the routine, while what is assumed is
+the class's own:</p>
+<pre class="nex"><code class="language-nex">class Account
+  feature
+    balance: Integer
+    deposit(n: Integer)
+      require
+        pos: n &gt; 0 and n &lt; 1000 and balance &lt; 1000000
+      do
+        balance := balance + n
+      end
+  create
+    make
+      do
+        balance := 0
+      end
+  invariant
+    non_negative: balance &gt;= 0
+end
+</code></pre>
+<p>Here <code>make</code> and <code>deposit</code> keep <code>non_negative</code>. A class <code>Capped</code>, inheriting
+from <code>Account</code> with the invariant <code>small: balance &lt; 100</code>, would make
+<code>small</code> an obligation where <code>deposit</code> ends too, which nothing shows.</p>
+<p>A clause with a part <code>nex verify</code> does not follow, such as a <code>String</code>'s
+<code>to_upper</code> in <code>label.to_upper = label</code>, would be unknown before every qualified call, and
+there are many. So it is an obligation only where a routine ends; before
+a call it is left unchecked, and the report notes it once for the
+routine: "does not check <code>Tag</code>'s upper before its calls".
+Nothing of it is assumed either, so no proof relies on it.</p>
+</section><section class="level3" id="all-any-and-pure-functions"><h3 class="anchored" data-anchor-id="all-any-and-pure-functions"><code>all</code>, <code>any</code> and pure functions</h3>
+<p><code>all</code> and <code>any</code> of an array or a <code>String</code>, given a <code>fn</code> written in place,
+say something of every element, or of some element:</p>
+<pre class="nex"><code class="language-nex">function none_above(xs: Array[Integer], limit: Integer): Boolean
+  do
+    result := xs.all(fn (x: Integer): Boolean =&gt; x &lt;= limit)
+  end
+</code></pre>
+<p>The <code>fn</code>'s body is followed for an element nothing more is known of, so
+that what can raise in it, such as <code>100 / x</code>, is checked for every
+element. (Nex stops at the first element that decides, so this may ask
+more than a run needs.) A <code>fn</code> is not followed this way when it has a
+contract, when it may change an array, or when what it gives depends on
+something worked out as it runs, such as the result of a function with an
+<code>if</code>; then what <code>all</code> or <code>any</code> gives is unknown.</p>
+<p>A call of a pure function (see <a href="#what-it-proves">What it proves</a>) is
+followed into its body, so what it returns is known, and not only what
+its <code>ensure</code> says. That is how a postcondition such as
+<code>none_above(xs, result)</code> is proved: <code>nex verify</code> looks inside
+<code>none_above</code>. A function that calls itself is followed one level down;
+where it calls itself again, the call is judged by its contract. What can
+raise inside the function is checked in its own proof, not at the call.</p>
+<p>A variable that a <code>fn</code> written in a routine assigns may change whenever
+the <code>fn</code> is called, so nowhere in the routine is its value known:</p>
+<pre class="nex"><code class="language-nex">function counted(xs: Array[Integer]): Integer
+  do
+    let n := 0
+    let ys := xs.map(fn (x: Integer): Integer do n := n + 1 result := x end)
+    result := n
+  ensure
+    zero: result = 0
+  end
+</code></pre>
+<pre class="text"><code class="language-text">  counted, line 1
+    line 7    FAILED  zero: result = 0
+              counted([228, -564, -149, 792, -639, -731, -555, -403]) breaks it
+</code></pre>
+</section><section class="level3" id="quantifiers"><h3 class="anchored" data-anchor-id="quantifiers">Quantifiers</h3>
+<p><code>across S as x all P end</code> and <code>across S as x some P end</code>, over an array,
+a <code>String</code>, a <code>Set</code> or an interval <code>lo |..| hi</code>, are Z3's <code>forall</code> and
+<code>exists</code>. As with <code>all</code> and <code>any</code>, <code>P</code> is followed for an element nothing
+more is known of, so what can raise in it is checked for every element.
+With quantifiers, a loop's invariant can say what the passes so far have
+found:</p>
+<pre class="nex"><code class="language-nex">function first_zero(xs: Array[Integer]): Integer
+  require
+    has_zero: across xs as x some x = 0 end
+  do
+    from
+      result := 0
+    invariant
+      in_range: 0 &lt;= result and result &lt; xs.length
+      none_before: across 0 |..| result - 1 as k all xs.get(k) /= 0 end
+      ahead: across result |..| xs.length - 1 as k some xs.get(k) = 0 end
+    until
+      xs.get(result) = 0
+    do
+      result := result + 1
+    end
+  ensure
+    found: xs.get(result) = 0
+    first: across 0 |..| result - 1 as k all xs.get(k) /= 0 end
+  end
+</code></pre>
+<pre class="text"><code class="language-text">$ nex verify first_zero.nex
+...
+first_zero.nex: 1 routine, 21 obligations
+  proved   21
+
+  first_zero, line 1
+    line 5: this loop has no variant, so nothing shows it ends
+</code></pre>
+<p>A quantifier over a <code>Map</code>, a <code>Cursor</code> or a class of the program's own is
+not followed: what it gives is unknown, though <code>P</code> is still followed for
+any value of <code>x</code>'s type, so what can raise in it is checked. When <code>x</code>'s
+type is not one <code>nex verify</code> follows, such as a <code>Map_Entry</code>, the routine
+is not proved at all, as for a local of that type.</p>
+</section><section class="level3" id="loops"><h3 class="anchored" data-anchor-id="loops">Loops</h3>
+<p>A loop may make any number of passes, so its invariant stands for them.
+<code>nex verify</code> asks:</p>
+<ul>
+<li>that the invariant holds when the loop starts, and again after a pass
+  that starts in any state where it holds and <code>until</code> is false;</li>
+<li>that the variant is not negative where a pass starts, and is smaller
+  where the next one starts.</li>
+</ul>
+<p>After the loop, what the loop assigns is known only through the invariant
+and <code>until</code>. So the invariant must say what the code after the loop
+needs:</p>
+<pre class="nex"><code class="language-nex">function quotient(a, b: Integer): Integer
+  require
+    not_negative: a &gt;= 0
+    positive: b &gt; 0
+  do
+    from
+      let left := a
+    invariant
+      split: a = result * b + left
+      enough: left &gt;= 0
+    variant
+      left
+    until
+      left &lt; b
+    do
+      left := left - b
+      result := result + 1
+    end
+  ensure
+    close: result * b &lt;= a and a - result * b &lt; b
+  end
+</code></pre>
+<p>Every obligation of <code>quotient</code> is proved, <code>left - b</code> too, since <code>enough</code>
+holds where a pass starts. When an invariant says too little, the reason
+gives the state a pass starts in, which the invariant allows but no real
+pass may reach:</p>
+<pre class="text"><code class="language-text">    line 19   rest: a - result * b &gt;= 0
+              Z3 finds it fails when a is 1000, b is 1; after the loop,
+              result is 9223372036854775807, but quotient(1000, 1) does
+              not break it: the invariant of the loop at line 6 may say
+              too little
+</code></pre>
+<p>Here the invariant lacks <code>left &gt;= 0</code>, so after the loop it allows a
+<code>result</code> too large, which the run with those values does not reach.</p>
+<p>A loop without an invariant is checked as one whose invariant is <code>true</code>,
+and noted, with a <code>from</code> loop without a variant:</p>
+<pre class="text"><code class="language-text">    line 43: this loop has no invariant, so after it nothing is known of i but that `until` holds
+    line 43: this loop has no variant, so nothing shows it ends
+</code></pre>
+<p><code>repeat</code> and <code>across</code> take an invariant too, but no variant. A <code>repeat</code>'s
+count of passes has no name, so its invariant cannot say how many passes
+have been made; the reason shows it as <em>the count of passes</em>. Use <code>from</code>
+when the invariant needs it.</p>
+</section><section class="level3" id="across-and-after"><h3 class="anchored" data-anchor-id="across-and-after"><code>across</code> and <code>after</code></h3>
+<p>An <code>across</code> over an array, a <code>String</code> or an interval is followed pass by
+pass: the element is the one at the cursor's position, and the loop ends
+when that position reaches the end. Over <code>lo |..| hi</code>, the element at
+position <code>p</code> is <code>lo + p</code>, and there are <code>hi - lo + 1</code> of them, or none. <code>after</code> names the elements the body has
+finished with, so the invariant can speak of them:</p>
+<pre class="nex"><code class="language-nex">function positives(xs: Array[Integer]): Integer
+  do
+    across xs as x after seen
+    invariant
+      not_more: result &lt;= seen.length
+    do
+      if x &gt; 0 then
+        result := result + 1
+      end
+    end
+  ensure
+    at_most: result &lt;= xs.length
+  end
+</code></pre>
+<pre class="text"><code class="language-text">$ nex verify --all positives.nex
+...
+  positives, line 1
+    line 5    not_more: result &lt;= seen.length, when the loop starts
+              proved by Z3
+    line 8    `result + 1` fits in an Integer
+              proved by Z3
+    line 5    not_more: result &lt;= seen.length, after each pass
+              proved by Z3
+    line 12   at_most: result &lt;= xs.length
+              proved by Z3
+</code></pre>
+<p>After the loop, <code>seen</code> is the whole collection, so <code>at_most</code> follows from
+<code>not_more</code>, and <code>result + 1</code> cannot overflow, since <code>result</code> is at most
+the number of elements seen. <code>seen</code> can be used only in the invariant, and is not built
+with <code>--skip-contracts</code>.</p>
+<p>A <code>Set</code> of a kind followed is followed the same way, but its elements
+come in an order that is not known: each is in the set, each comes once,
+and every element comes, so after the loop <code>seen</code> holds exactly the set's
+elements. A function that counts the elements of <code>s</code> this way proves
+<code>result = s.size</code>.</p>
+<p>This holds only when the body changes no array, map or set and does not
+call something that may. Otherwise, and for a <code>Map</code>, a <code>Cursor</code> or a
+class of the program's own, only what the invariant says is known, as in
+any other loop.</p>
+</section><section class="level3" id="recursion"><h3 class="anchored" data-anchor-id="recursion">Recursion</h3>
+<p>A routine with a <code>variant</code> that calls itself, directly or through other
+routines that call it back, gets one more obligation at each such call:
+the variant the callee is given is at least 0 and less than the one the
+caller started with. This is what is checked when the program runs, and
+it shows the recursion ends.</p>
+<pre class="nex"><code class="language-nex">function sum_to(n: Integer): Integer
+  require
+    natural: n &gt;= 0 and n &lt;= 1000
+  variant
+    n
+  do
+    if n &gt; 0 then
+      result := n + sum_to(n - 1)
+    end
+  end
+
+function steps(n: Integer): Integer
+  variant
+    n
+  do
+    if n /= 0 then
+      result := 1 + steps(n - 1)
+    end
+  end
+</code></pre>
+<pre class="text"><code class="language-text">$ nex verify --all recursion.nex
+...
+  sum_to, line 1
+    line 8    the recursion ends: `sum_to(n - 1)` makes the variant of sum_to smaller, and not below 0
+              proved by Z3
+  ...
+  steps, line 12
+    line 17   FAILED  the recursion ends: `steps(n - 1)` makes the variant of steps smaller, and not below 0
+              steps(-1) breaks it
+</code></pre>
+<p><code>steps</code> has no precondition, so <code>n</code> may be negative, and then the variant
+goes below 0. A call of a routine outside the caller's cycle is no such
+obligation. A routine whose cycle has no variant at all gets none either,
+and nothing shows it ends.</p>
+</section><section class="level3" id="functions-as-definitions"><h3 class="anchored" data-anchor-id="functions-as-definitions">Functions as definitions</h3>
+<p>A call of a function is judged by its contract. A function that meets
+four conditions is also <em>used as a definition</em>: Z3 is given what it
+computes, for any argument, and unfolds it as far as a proof needs. The
+function must:</p>
+<ol>
+<li>be pure, change no array, return an <code>Integer</code>, a <code>Boolean</code>, a <code>Char</code> or
+   a <code>String</code>, and take only those and arrays of them;</li>
+<li>have no loop, so that what it returns is one expression of its
+   parameters;</li>
+<li>end, when it calls itself or is in a cycle of calls: each routine of
+   the cycle has a variant, and each such call is proved;</li>
+<li>have every obligation in it proved.</li>
+</ol>
+<p>So a loop can be specified by a recursive function, the way the loop's
+meaning is easiest to say:</p>
+<pre class="nex"><code class="language-nex">function sum_to(n: Integer): Integer
+require
+  in_range: 0 &lt;= n and n &lt;= 1000000
+variant
+  n
+do
+  if n = 0 then
+    result := 0
+  else
+    result := n + sum_to(n - 1)
+  end
+ensure
+  bounded: 0 &lt;= result and result &lt;= n * 1000000
+end
+
+function total(n: Integer): Integer
+require
+  in_range: 0 &lt;= n and n &lt;= 1000000
+do
+  result := 0
+  from
+    let i := 0
+  invariant
+    counted: 0 &lt;= i and i &lt;= n
+    so_far: result = sum_to(i)
+  variant
+    n - i
+  until
+    i = n
+  do
+    i := i + 1
+    result := result + i
+  end
+ensure
+  same: result = sum_to(n)
+end
+</code></pre>
+<p>Every obligation of both is proved (<code>examples/proofs/sums.nex</code>). The
+<code>ensure</code> of <code>sum_to</code> is needed: without it, <code>n + sum_to(n - 1)</code> might
+overflow, so <code>sum_to</code> would not meet condition 4. A function's own proof,
+and those of its cycle, judge its calls by its contract: that is
+induction, sound because the recursion ends. Each condition stops a way of
+proving something false: <code>liar(b)</code>, which returns <code>not liar(b)</code> and has no
+variant, would let every claim be proved, and is never used.</p>
+<p>The report says, for each function a routine calls, how it was used:</p>
+<pre class="text"><code class="language-text">$ nex verify --all examples/proofs/sums.nex
+...
+  total, line 23
+    ...
+    uses `sum_to` as a definition
+</code></pre>
+<p>and, for a function it could not use, a line that says why, such as
+"judges calls of <code>looped</code> by its contract only: it has a loop".</p>
+<p>A function may read arrays it is passed. Its definition is then of what
+the arrays hold too, and each call uses what they hold where it is made:
+after <code>xs.set(0, 5)</code>, a call of <code>first_of(xs)</code> gives 5, and
+<code>old first_of(xs)</code> gives what <code>xs</code> held where the routine started. So a
+loop over an array can be specified by a function too
+(<code>examples/proofs/largest.nex</code>):</p>
+<pre class="nex"><code class="language-nex">  invariant
+    counted: 1 &lt;= i and i &lt;= xs.length
+    so_far: result = max_of(xs, i)
+  ...
+ensure
+  largest: result = max_of(xs, xs.length)
+</code></pre>
+<p>Z3 unfolds a definition only as far as the lengths it knows: that <code>add</code>
+leaves what <code>count_of(xs, n, v)</code> says the same for every <code>n</code> up to the old
+length takes induction, which a lemma gives.</p>
+</section><section class="level3" id="lemmas"><h3 class="anchored" data-anchor-id="lemmas">Lemmas</h3>
+<p>Z3 unfolds a definition a few steps, so it cannot see a fact that holds
+for every <code>n</code>, such as <code>2 * sum_to(n) = n * (n + 1)</code>. A <em>lemma</em> states such
+a fact and proves it. It is declared at the top level, like a function
+with no result, and called as a statement:</p>
+<pre class="nex"><code class="language-nex">lemma sum_formula(n: Integer)
+require
+  in_range: 0 &lt;= n and n &lt;= 1000000
+variant
+  n
+do
+  if n &gt; 0 then
+    sum_formula(n - 1)
+  end
+ensure
+  closed_form: 2 * sum_to(n) = n * (n + 1)
+end
+
+function triangle(n: Integer): Integer
+require
+  in_range: 0 &lt;= n and n &lt;= 1000000
+do
+  sum_formula(n)
+  result := n * (n + 1) / 2
+ensure
+  same: result = sum_to(n)
+end
+</code></pre>
+<p>The proof of <code>sum_formula</code> is by induction: its call of itself, for
+<code>n - 1</code>, gives the fact for <code>n - 1</code>, and one unfolding of <code>sum_to</code> gives
+it for <code>n</code>. <code>triangle</code> calls the lemma, and its postcondition follows
+(<code>examples/proofs/triangle.nex</code>). At a call of a lemma, its <code>require</code> is
+an obligation, and its <code>ensure</code> is assumed after the call, where the
+<code>require</code> holds.</p>
+<p>A run never runs a lemma: a call evaluates its arguments and nothing else,
+so it costs nothing and the program does what the proofs say it does. As
+what a lemma ensures is assumed but never checked, it is proved only when
+it also</p>
+<ol>
+<li>is pure and changes nothing;</li>
+<li>ends: when it calls itself, or is in a cycle of calls, each routine of
+   the cycle has a variant and each such call is proved, and each loop in
+   it has a variant;</li>
+<li>raises nothing: a <code>raise</code> in it must be unreachable, and each function
+   it calls must be one used as a definition, whose obligations are all
+   proved, not one judged by its contract only, which may raise;</li>
+<li>has every obligation in it proved;</li>
+<li>assumes no lemma that is not proved, but those of its own cycle, which
+   is induction.</li>
+</ol>
+<p>A routine that calls a lemma that is not proved says so, and why:</p>
+<pre class="text"><code class="language-text">  use_wrong, line 82
+    assumes the lemma `wrong`, which is not proved: not every obligation in it is proved
+</code></pre>
+<p>and the lemma itself, "is not proved as a lemma: ...". A function whose
+proof assumes a lemma that is not proved is not used as a definition.</p>
+<p><code>lemma</code> is a keyword only at the start of a declaration, before a name and
+<code>(</code>: elsewhere it is an ordinary name. <code>nex check</code> calls lemmas as tests:
+there a lemma keeps its contract, so a call of it checks that what it
+states holds there, but still not its body.</p>
+</section><section class="level3" id="ghost-code"><h3 class="anchored" data-anchor-id="ghost-code">Ghost code</h3>
+<p>A proof sometimes needs to know something the program does not keep, such
+as where the largest element so far was found. A <em>ghost variable</em> keeps it
+for the proof only:</p>
+<pre class="nex"><code class="language-nex">function largest(xs: Array[Integer]): Integer
+require
+  not_empty: not xs.is_empty
+do
+  let ghost found_at := 0
+  result := xs.get(0)
+  across 1 |..| xs.length - 1 as i
+  invariant
+    known: 0 &lt;= found_at and found_at &lt; xs.length and result = xs.get(found_at)
+  do
+    if xs.get(i) &gt; result then
+      result := xs.get(i)
+      found_at := i
+    end
+  end
+ensure
+  an_element: across xs as x some x = result end
+end
+</code></pre>
+<p>The invariant <code>known</code> says the result is the element at <code>found_at</code>, from
+which <code>an_element</code> follows (<code>examples/proofs/largest_at.nex</code>). Without
+<code>found_at</code>, it would need a <code>some</code>, which Z3 finds harder to keep.</p>
+<p><em>Ghost code</em> is a <code>let ghost</code>, an assignment to a ghost variable, a call of
+a lemma, an <code>if</code> or loop whose condition reads a ghost variable or whose
+statements are all ghost, and an invariant clause, assertion or variant
+that reads one. A run never runs it: each backend and the REPL leave it
+out, so the program does what it does without it. So, as a lemma's body,
+ghost code is proved only when it also</p>
+<ol>
+<li>ends: a ghost loop has a variant, or goes over what an <code>across</code> gives;</li>
+<li>raises nothing;</li>
+<li>changes nothing but ghost variables;</li>
+<li>has every obligation in it proved.</li>
+</ol>
+<p>A routine whose ghost code is not proved says so, and why:</p>
+<pre class="text"><code class="language-text">  raising, line 9
+    line 11   `xs.get(99)` is within the array
+              Z3 finds it fails when xs is []: it is ghost code, which no run runs to confirm it
+    relies on its ghost code, which a run never runs, and which is not proved: not every obligation in it is proved, as at line 11
+</code></pre>
+<p>A function whose ghost code is not proved is not used as a definition.
+Where a function's body is followed in place of a call, it is followed
+without its ghost code, which is what a run of it does.</p>
+<p>The type checker keeps ghost values out of the program: code that is not
+ghost cannot read a ghost variable, nor be under a condition that reads
+one, and only a lemma may be called with one. A ghost variable is declared
+only in a routine's body, not at the top level, in the REPL, or in a <code>fn</code>.
+<code>ghost</code> is a keyword only between <code>let</code> and a name: <code>let ghost := 3</code>
+declares a variable named <code>ghost</code>.</p>
+</section><section class="level3" id="running-what-z3-finds"><h3 class="anchored" data-anchor-id="running-what-z3-finds">Running what Z3 finds</h3>
+<p>Values Z3 finds that break an obligation may be ones no real call
+reaches: an invariant, or a callee's postcondition, may say too little.
+So <code>nex verify</code> runs the routine with them, as <a href="check.html"><code>nex check</code></a>
+runs a call, on the interpreter. The obligation has <strong>failed</strong> only when
+the run breaks it at the very place it is about: that operation
+overflows, that clause does not hold, that loop's variant does not
+decrease. A call has failed when running the function it is in breaks
+its precondition at that call.</p>
+<pre class="text"><code class="language-text">report.nex: 1 call with preconditions
+  proved   0
+  failed   1
+
+  line 34   percent(done, total - done)  FAILED  whole_positive: whole &gt; 0
+            whole is total - done, which is from -9223372036854775807 to
+            999 here; Z3 finds it fails when done is 0, total is 0, and
+            share(0, 0) breaks it
+
+report.nex: 3 routines, 19 obligations
+  proved   15
+  failed   2
+  unknown  2
+
+  quotient, line 1
+    line 20   FAILED  `(result + 1) * b` fits in an Integer
+              quotient(9223372036854775807, 1317624576693539401) breaks it
+</code></pre>
+<p>When the run does not break it, the obligation stays unknown, and the
+reason says what the run did: it <em>does not break it</em> (with a loop, a sign
+that the invariant says too little), it <em>stops first on another failure</em>,
+it <em>does not meet its own precondition</em> (one <code>nex verify</code> cannot read, so
+Z3 did not use it), or it <em>did not finish within 2 seconds</em>. Z3 is asked
+first for values between -1000 and 1000, so that loops end; only an
+overflow needs larger ones.</p>
+<p>Only a free function is run, and only one that cannot reach outside the
+program, as <code>nex check</code> decides it: one that uses <code>console</code>, files, the
+network, the clock or tasks is not, and neither is a method, which needs
+an object Z3's values do not give. The reason then says why it was not
+run. Nothing is run without Z3.</p>
+</section></section><section class="level2" id="why-a-call-is-unknown"><h2 class="anchored" data-anchor-id="why-a-call-is-unknown">Why a call is unknown</h2>
+<p>The reason says what to do next:</p>
+<ul>
+<li><em>whole is count, which can be any Integer here</em>: nothing here says enough
+  about the argument. A <code>require</code> or an <code>if</code> that does would prove the call.</li>
+<li><em>not a condition nex verify understands</em>: the precondition uses something
+  <code>nex verify</code> cannot follow yet. The part it names is what it would need
+  to learn.</li>
+<li><em>x is an Any, which nex verify does not follow yet</em>: the condition reads a
+  parameter whose type is not <code>Integer</code>, <code>Boolean</code>, <code>String</code>, <code>Char</code> or
+  <code>Real</code>.</li>
+<li><em>nothing here shows that is_cell_name(name) holds</em>: the condition is one
+  the code could check first. An <code>if</code> or a <code>require</code> that checks it would
+  prove the call.</li>
+<li><em>is_small may not give the same answer twice</em>: the code checked the
+  condition, but a function it calls is not pure, and the reason says why,
+  for example that it reads the top-level variable <code>limit</code>.</li>
+<li><em>Z3 finds it fails when a is 5, b is 3</em>: Z3 found values, allowed by
+  what is known at the call, for which the precondition does not hold.</li>
+<li><em>it was checked, but line 36 may have changed it since</em>: something
+  between the check and the call may change an object, and the reason says
+  what, for example <code>it calls Graph.add_node, which calls add on an
+  Array</code>. Checking again after the change would prove the call.</li>
+</ul>
+</section><section class="level2" id="method-calls"><h2 class="anchored" data-anchor-id="method-calls">Method calls</h2>
+<p>A method call is checked against the precondition of the class it is
+called through, its declared type. A redefinition with no <code>require</code> keeps
+the one it inherits, and that one is used. An override can only accept
+more, so a call that meets the declared class's precondition is safe for
+every descendant.</p>
+<p>For the same reason a method call is never reported as failed. When the
+declared class's precondition can never hold, the call is unknown: it
+works only if the object's class accepts more.</p>
+</section><section class="level2" id="what-is-not-verified"><h2 class="anchored" data-anchor-id="what-is-not-verified">What is not verified</h2>
+<ul>
+<li>Calls in files that <code>FILE</code> interns. Verify those files on their own.</li>
+<li>Calls through <code>super</code>, and calls of a function held in a variable.</li>
+<li>Routines that take or return something <code>nex verify</code> does not follow yet,
+  such as an array of arrays, and routines with a <code>rescue</code>. Calls inside
+  them are still checked. A loop without an invariant is checked, but
+  little is known after it.</li>
+<li>Any routine's body, when there is no Z3.</li>
+</ul>
+<p>A call of a free function or a constructor that the compiler can already
+show always fails is a type error, so <code>FILE</code> does not type-check and is
+not verified.</p>
+</section><section class="level2" id="options"><h2 class="anchored" data-anchor-id="options">Options</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--all</code></td>
+<td>List the proved calls too</td>
+</tr>
+<tr class="even">
+<td><code>--strict</code></td>
+<td>Exit with status 1 when a call or an obligation of a routine is not proved</td>
+</tr>
+<tr class="odd">
+<td><code>--no-z3</code></td>
+<td>Do not use Z3, and do not download it</td>
+</tr>
+<tr class="even">
+<td><code>--install-z3</code></td>
+<td>Only download Z3 into <code>~/.nex/z3</code>, then stop (the installers run this)</td>
+</tr>
+<tr class="odd">
+<td><code>--help</code></td>
+<td>Show the options</td>
+</tr>
+</tbody>
+</table>
+<p><code>--classpath ENTRIES</code> works as for <a href="run.html"><code>nex FILE</code></a>.</p>
+</section><section class="level2" id="exit-status"><h2 class="anchored" data-anchor-id="exit-status">Exit status</h2>
+<ul>
+<li>0: no call or obligation failed. Unknown ones do not count, unless
+  <code>--strict</code> is given.</li>
+<li>1: a call or an obligation failed, or, with <code>--strict</code>, one is unknown.</li>
+<li>2: <code>FILE</code> could not be verified: a syntax or type error.</li>
+</ul></section>
+</div>
+<div class="next-cards"><a class="next-card" href="check.html"><small>← previous</small><b>Testing Against Contracts</b></a><a class="next-card" href="format.html"><small>next →</small><b>Formatting</b></a></div>
+</main>
+</div>
+</div>
+<footer>
+<div class="wrap">
+<span class="mono">nex</span>
+<a href="https://github.com/vijaymathew/nex">GitHub</a>
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<span class="r">by <a href="../../../index.html">Vijay Mathew</a></span>
+</div>
+</footer>
+<script src="ref.js"></script>
+</body>
+</html>
