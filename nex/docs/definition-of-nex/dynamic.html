@@ -405,7 +405,9 @@ steps. Figure&nbsp;5.2 shows the same steps, with every way a call can end.</p>
   of <code>e</code>. This is <em>dynamic dispatch</em>, and it is how an
   overriding method in a subclass takes effect. Because the number of
   arguments takes part in the selection, this step also resolves overloading
-  by arity (Section&nbsp;<a href="static.html#sec-4.4">4.4</a>).</li>
+  by arity (Section&nbsp;<a href="static.html#sec-4.4">4.4</a>). There is one
+  exception, when that name is ambiguous on the object&rsquo;s class (see
+  <em>Ambiguous names</em>, below).</li>
   <li>A new set of
   bindings is made for the method&rsquo;s body. Each parameter is bound to the
   value of its argument, and <code>this</code> is bound to the object the
@@ -597,6 +599,58 @@ print(sh.area())</code></pre>
 object it refers to is a <code>Square</code>. Step&nbsp;3 selects the method
 by the class of the object, so <code>Square</code>&rsquo;s <code>area</code>
 runs and the value printed is <code>9.0</code>, not <code>0.0</code>.</p>
+
+<h4>Ambiguous names</h4>
+
+<p>An object&rsquo;s class may inherit two unrelated methods <code>m</code>
+with <code>n</code> parameters, so that the name is <em>ambiguous</em> on it
+(Section&nbsp;<a href="static.html#sec-4.9">4.9</a>). A call whose receiver has that class
+as its static type is rejected, but the object may also be used as one of its
+ancestors, on which the name is not ambiguous. The static type then says which
+of the methods is meant.</p>
+
+<p>Let <code>D</code> be the class of the object and <code>S</code> the static
+type of <code>e</code>, and let the name be ambiguous on <code>D</code>.
+Consider the path from <code>D</code> to <code>S</code>, the first one there
+is when each class&rsquo;s parents are taken in the order of its
+<code>inherit</code> clause, depth-first. The method selected is the one that
+the first class on that path on which the name is not ambiguous declares or
+inherits. There is always such a class, since the name is not ambiguous on
+<code>S</code>. A subclass of <code>S</code> on the path that overrides the
+method therefore still takes effect. If the method found is deferred, the one
+selected is instead the first that <code>D</code> inherits.</p>
+
+<p>The same rule says which field <code>e.f</code> reads, and which one
+<code>e.f := v</code> assigns, when <code>f</code> is ambiguous on the class
+of the object.</p>
+
+<pre><code>class A
+feature
+  f(): Integer
+  do
+    result := 1
+  end
+end
+
+class B
+feature
+  f(): Integer
+  do
+    result := 2
+  end
+end
+
+class C
+  inherit A, B
+end
+
+let a: A := create C
+let b: B := create C
+print(a.f)   -- prints 1
+print(b.f)   -- prints 2</code></pre>
+
+<p>If <code>C</code> declared an <code>f</code> of its own, the name would not
+be ambiguous on it, and both calls would run that one.</p>
 
 <h4>What the body can see</h4>
 
