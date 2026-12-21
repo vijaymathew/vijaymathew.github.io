@@ -325,8 +325,41 @@ No failures found.
 To repeat this run: nex check stack.nex --seed 1083317517</code></pre>
 <p><code>nex check</code> knows only what the contracts say. It could not find this bug before <code>returns_top</code> was written. Nor can it tell a right greeting from a wrong one in <a href="#testing-code-that-touches-the-outside-world">Section 25.7</a>, because nothing in the contract of <code>greeting</code> says that nine o&rsquo;clock is morning. A hand-written test states the answer for one particular case; a contract states a rule for every call. They catch different bugs, so use both: write tests for the cases you know matter, and run <code>nex check</code> to try the ones you did not think of. Its report also names each routine that has no postcondition, where it can find only crashes and broken invariants. Those are the contracts worth strengthening. The <a href="../cmd/check.html">command reference</a> describes what else it reports, and its options.</p>
 </section>
-<section class="level2" data-number="26.10" id="summary">
-<h2 class="anchored" data-anchor-id="summary" data-number="26.10"> Summary</h2>
+<section class="level2" data-number="26.10" id="proving-the-contracts">
+<h2 class="anchored" data-anchor-id="proving-the-contracts" data-number="26.10"> Proving the Contracts</h2>
+<p>However many calls a test makes, it can only show that those calls worked. For some routines Nex can go further, and show that the contract holds for every call. The tool is <code>nex verify</code>. It is still experimental, but it is already useful for small routines that calculate.</p>
+<p>This function divides a total among some people, and promises never to hand out more than there is:</p>
+<pre><code>function share(total, people: Integer): Integer
+require
+  someone: people &gt; 0
+do
+  result := total / people
+ensure
+  covers: result * people &lt;= total
+end</code></pre>
+<p>It looks right. With the function in a file, <code>share.nex</code>, <code>nex verify</code> disagrees:</p>
+<pre class="text"><code>$ nex verify share.nex
+share.nex: 0 calls with preconditions
+  proved   0
+
+share.nex: 1 routine, 3 obligations
+  proved   2
+  failed   1
+
+  share, line 1
+    line 7    FAILED  covers: result * people &lt;= total
+              share(-1, 998) breaks it</code></pre>
+<p>An <em>obligation</em> is something that must be true for the routine to work. Here there are three: that the division is safe, that <code>result * people</code> fits in an <code>Integer</code>, and that the postcondition holds. The last one fails for a negative total. Integer division drops the fraction, so <code>-1 / 998</code> is <code>0</code>, and <code>0</code> is more than <code>-1</code>. The tool did not only reason its way to this example; it also ran the call, and saw it fail.</p>
+<p>A negative total was never intended, so the precondition should say so:</p>
+<pre><code>require
+  someone: people &gt; 0
+  not_negative: total &gt;= 0</code></pre>
+<p>Now <code>nex verify</code> reports all three obligations as proved. No test could say as much: the postcondition holds for every total and every number of people the precondition allows.</p>
+<p>There is a third answer besides proved and failed. An obligation is <em>unknown</em> when the tool can neither prove it nor find a call that breaks it, and the report gives the reason. That is not a sign of a bug. Often the routine only needs to say more: a loop needs an invariant strong enough to explain its result, as in <a href="chapter_19.html" title="Chapter 19: Loop Contracts">Chapter 19</a>. Sometimes the code uses something the tool does not follow yet, and then tests and <code>nex check</code> are the way to go.</p>
+<p>A proof, like a test, is only as good as the contract. <code>share</code> would still be proved if it always returned <code>0</code>. The proofs are found by a separate program, Z3, which <code>nex verify</code> downloads the first time it runs. The <a href="../cmd/verify.html">command reference</a> describes what it can prove.</p>
+</section>
+<section class="level2" data-number="26.11" id="summary">
+<h2 class="anchored" data-anchor-id="summary" data-number="26.11"> Summary</h2>
 <ul>
 <li>Contracts state the law, and tests check particular cases under it; tests also catch regressions after later changes</li>
 <li>The built-in <code>assert</code> statement, with a label naming the case, is enough to begin. Write a helper only when its message should carry the values involved</li>
@@ -336,10 +369,11 @@ To repeat this run: nex check stack.nex --seed 1083317517</code></pre>
 <li>Code that depends on the outside world should receive it through an abstraction, so a test can pass a fake</li>
 <li>Keep a program&rsquo;s tests in <code>tests.nex</code> and run them with <code>nex tests.nex</code> after every change</li>
 <li><code>nex check</code> makes up calls to a class and lets its contracts judge them. It finds only what the contracts state, so the stronger the postconditions, the more it finds</li>
+<li><code>nex verify</code> (experimental) tries to prove that a contract holds for every call, and shows a call that breaks it when it finds one</li>
 </ul>
 </section>
-<section class="level2" data-number="26.11" id="exercises">
-<h2 class="anchored" data-anchor-id="exercises" data-number="26.11"> Exercises</h2>
+<section class="level2" data-number="26.12" id="exercises">
+<h2 class="anchored" data-anchor-id="exercises" data-number="26.12"> Exercises</h2>
 <p><strong>1.</strong> Write an <code>assert_equal_string</code> helper whose message shows both strings, and use it to test a <code>reverse(s: String): String</code> function, including the empty string and a one-character string.</p>
 <p><strong>2.</strong> Add a <code>peek</code> query to the <code>Stack</code> of this chapter, with a precondition. Write tests for it: one that checks it returns the top value without removing it, and one that checks it is refused on an empty stack.</p>
 <p><strong>3.</strong> Design a test sequence for the <code>Account</code> class of <a href="chapter_16.html#a-worked-example-transfer-between-accounts" title="Section 16.8: A Worked Example: Transfer Between Accounts">Chapter 16</a> that checks deposit, withdrawal, a transfer, and one call that should be refused.</p>

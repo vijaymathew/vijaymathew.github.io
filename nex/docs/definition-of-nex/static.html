@@ -315,6 +315,16 @@ at a <em>narrowing site</em>: a variable, parameter, field or return of type
 type <code>R</code>. At each such site, elaboration attaches the predicate as a
 contract to be checked at run time (Section&nbsp;<a href="dynamic.html#sec-5.6">5.6</a>).</p>
 
+<p>A constant for which the predicate is certain to be false is a compile-time
+error, where it is the value of a <code>let</code> of type <code>R</code>, is
+assigned to a variable of that type, or is the argument for a parameter of
+that type of a free function or a constructor. At any other narrowing site it
+is left to the check at run time.</p>
+
+<pre><code>declare type Quantity = Integer where n: n &gt; 0
+
+let q: Quantity := 0   -- compile-time error: 0 is not a Quantity</code></pre>
+
 <p>The refinement type&rsquo;s name is kept during elaboration, so these
 narrowing sites stay visible to the checker. It disappears only in the
 representation of values, where an <code>R</code> is exactly a
@@ -1041,6 +1051,53 @@ If one routine in a cycle has a variant, every routine in the cycle must
 have one, and a routine without one is a compile-time error. A routine in
 no cycle may have a variant, which is then never checked
 (Section&nbsp;<a href="dynamic.html#sec-5.6">5.6</a>).</p>
+
+<h4>Calls that can never meet a precondition</h4>
+
+<p>A call of a free function or of a constructor is a compile-time error if an
+assertion of the callee&rsquo;s precondition is certain to be false there,
+whatever values the variables in the call hold. This is so even if the call
+would never be reached. It is decided from:</p>
+
+<ul>
+  <li>the <code>Integer</code>, <code>Real</code>, <code>Boolean</code>,
+  <code>Char</code> and <code>String</code> constants among the arguments, and
+  arithmetic on them;</li>
+  <li>what the surrounding code guarantees, at the call, of a local variable or
+  a parameter of one of these types other than <code>Char</code>: the
+  precondition of the routine making the call (unless it overrides a method,
+  whose callers may promise less), the conditions of the
+  <code>if</code>, <code>elseif</code> and <code>when</code> around it, the
+  left side of an <code>and</code> or an <code>implies</code>, an
+  <code>if</code> before it that raises, the <code>until</code> of a loop, and
+  the predicate of the variable&rsquo;s refinement type. A guarantee ends where
+  the variable is assigned.</li>
+</ul>
+
+<pre><code>function percent(part, whole: Integer): Integer
+require
+  whole_positive: whole &gt; 0
+do
+  result := part * 100 / whole
+end
+
+function report(total, count: Integer)
+do
+  if count &lt;= 0 then
+    print(percent(total, count))   -- compile-time error
+  end
+end
+
+let zero := 0
+print(percent(3, zero))            -- accepted; the precondition fails at run time</code></pre>
+
+<p>As the last line shows, the value a variable was given is not used, and
+neither is the value of a field. A call of a method is never rejected in this
+way, since an override in the object&rsquo;s class may accept more than the
+method of its declared type. A precondition that cannot be decided is left to
+the check at run time, so no call that could succeed is rejected. When a
+program is run with <code>--skip-contracts</code>, preconditions are not
+checked, and none of these calls is an error.</p>
 
 <h4><code>old</code> expressions</h4>
 
