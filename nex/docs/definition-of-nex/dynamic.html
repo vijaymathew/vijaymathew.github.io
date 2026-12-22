@@ -301,7 +301,8 @@ value, as for the other operators.</p>
 
 <p>Arithmetic on <code>Integer</code> operands is <em>checked</em>. If the exact
 result of an operation lies outside the 64-bit range, the operation raises
-<code>Arithmetic_Overflow</code>. Integer division or remainder with a divisor of
+<code>Arithmetic_Overflow</code>. In a contract, arithmetic is exact instead
+(Section&nbsp;<a href="#sec-5.6">5.6</a>). Integer division or remainder with a divisor of
 zero raises <code>Division_by_Zero</code> (&sect;<a href="appendix-basis.html#sec-B.3">B.3</a>).</p>
 
 <p>Arithmetic on <code>Real</code> operands never raises an exception. Division
@@ -1262,9 +1263,50 @@ failed <code>require</code> or <code>ensure</code>, and a <code>rescue</code>
 clause catches it on the same terms. The only difference is the clause it came
 from.</p>
 
+<h4>Arithmetic in contracts</h4>
+
+<p>In the expressions of a contract &mdash; a precondition, postcondition,
+class or loop invariant, routine or loop variant, or the assertions of an
+<code>assert</code> &mdash; <code>Integer</code> arithmetic is <em>exact</em>.
+The operators <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>,
+<code>%</code>, <code>^</code> and unary <code>-</code>, the queries
+<code>abs</code>, <code>min</code> and <code>max</code>, and the comparisons
+operate on the mathematical integers, and none of them raises
+<code>Arithmetic_Overflow</code> for a result outside the 64-bit range. The
+body of an anonymous function written in a contract is part of the contract
+in this sense, wherever the function is applied.</p>
+
+<pre><code>require
+  fits: Integer.MIN &lt;= a + b and a + b &lt;= Integer.MAX</code></pre>
+
+<p>is <code>false</code> for <code>a</code> and <code>b</code> both
+<code>Integer.MAX</code>; it does not raise.</p>
+
+<p>An exact integer outside the 64-bit range may be an operand of another of
+these operations, the value of a branch of a <code>when</code> expression, or
+the value an <code>old</code> expression records. Anywhere else a value is
+used &mdash; as an argument, as the target of a feature call, as an element of
+a literal, as a bound of an interval, or assigned to a variable &mdash; it is
+an <code>Integer</code>, and if it lies outside the range,
+<code>Arithmetic_Overflow</code> is raised at that point. A contract whose
+arithmetic never leaves the range therefore has the same value as it would
+under checked arithmetic.</p>
+
+<p>The other rules of integer arithmetic are unchanged. Division and remainder
+truncate, and raise <code>Division_by_Zero</code> for a zero divisor; the
+smallest <code>Integer</code> divided by <code>-1</code> is
+2<sup>63</sup>. A negative exponent raises as before, and so does a power
+whose result has more than 1,000,000 bits, which no implementation is
+required to compute. An exact integer beside a <code>Real</code> operand is
+replaced by the <code>Real</code> nearest it. Unary minus on an
+<code>Integer16</code> or <code>Integer32</code> keeps its type
+(Section&nbsp;<a href="#sec-5.3">5.3</a>), and raises as before.</p>
+
 <h4>Refinement types</h4>
 
-<p>The predicate of a refinement type is checked in the same way. The static
+<p>The predicate of a refinement type is checked in the same way. It is part
+of a type, not a contract, so its arithmetic is checked
+(Section&nbsp;<a href="#sec-5.3">5.3</a>). The static
 semantics marks every place where a value of the base type flows into a
 binding, parameter, field or return whose type is the refinement type, and
 every <code>convert</code> to it (Section&nbsp;<a href="static.html#sec-4.3">4.3</a>). At each such place, the

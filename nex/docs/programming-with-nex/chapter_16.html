@@ -221,6 +221,14 @@ Type error at line 9, column 7: This call to percent can never meet its precondi
   positive_amount: amount &gt; 0.0
   enough: amount &lt;= balance</code></pre>
 <p>The second version says exactly what the routine needs and nothing more. A related mistake is to require a consequence instead of a cause. If a routine sorts an array, its precondition should not be <code>array_is_sorted</code> — that describes the result the routine is supposed to produce, not the obligation the caller must satisfy beforehand. Preconditions talk about the state that must hold before execution begins, never about the state the routine itself will go on to establish.</p>
+<p>A precondition is also the place to rule out an overflow in the body. Arithmetic in a contract works on the exact numbers and never overflows itself, so the precondition can say what the body needs just as it reads:</p>
+<pre><code>function average(a, b: Integer): Integer
+  require
+    fits: Integer.MIN &lt;= a + b and a + b &lt;= Integer.MAX
+  do
+    result := (a + b) / 2
+  end</code></pre>
+<p>Called as <code>average(Integer.MAX, 1)</code>, the precondition is false, and the call fails with a precondition violation that blames the caller, not with an overflow inside the body. Arithmetic is exact in a postcondition, an invariant and an <code>assert</code> too. Only where a value leaves the contract, as an argument to a routine for example, must it fit in an <code>Integer</code> again.</p>
 </section>
 <section class="level2" data-number="17.8" id="a-worked-example-transfer-between-accounts">
 <h2 class="anchored" data-anchor-id="a-worked-example-transfer-between-accounts" data-number="17.8"> A Worked Example: Transfer Between Accounts</h2>
