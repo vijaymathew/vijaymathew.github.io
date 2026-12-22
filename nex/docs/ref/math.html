@@ -55,12 +55,22 @@
 <li><a href="#random-functions">Functions</a></li>
 <li><a href="#random-example">Example</a></li>
 </ul></li>
+<li><a href="#mathbig_integer"><code>math/Big_Integer</code></a>
+<ul>
+<li><a href="#biginteger-loading">Loading</a></li>
+<li><a href="#biginteger-support">Support</a></li>
+<li><a href="#biginteger-construction">Construction</a></li>
+<li><a href="#biginteger-operators">Operators</a></li>
+<li><a href="#biginteger-methods">Methods</a></li>
+<li><a href="#biginteger-functions">Functions</a></li>
+<li><a href="#biginteger-example">Example</a></li>
+</ul></li>
 </ul>
 </details>
 </aside>
 <main>
 <div class="prose">
-<p>This page documents the math libraries shipped under <code>lib/math</code>. These are library classes, not core built-in classes. Load them with <code>intern</code>.</p>
+<p>This page documents the math libraries shipped under <code>lib/math</code>: <a href="#mathrandom"><code>math/Random</code></a> and <a href="#mathbig_integer"><code>math/Big_Integer</code></a>. These are library classes, not core built-in classes. Load them with <code>intern</code>.</p>
 <section class="level2" id="mathrandom"><h2 class="anchored" data-anchor-id="mathrandom"><code>math/Random</code></h2>
 <p><code>Random</code> makes pseudo-random numbers. Made with a seed, it gives the same numbers, in the same order, on every run, so a simulation, a game or a training run can be repeated exactly. It is shipped as a Nex library under <code>lib/math/random.nex</code>, built on Java's <code>SplittableRandom</code>. It is not meant for cryptography.</p>
 <section class="level3" id="random-loading"><h3 class="anchored" data-anchor-id="random-loading">Loading</h3>
@@ -195,7 +205,241 @@ let cards: Array[String] := ["A", "K", "Q", "J"]
 shuffle(cards, random)
 print(cards)                              -- ["K", "J", "Q", "A"] with this seed
 </code></pre>
-<p>For a quick random number without a generator, <code>n.pick</code> on an <code>Integer</code> gives a whole number from <code>0</code> to <code>n - 1</code>, but it cannot be seeded.</p></section></section>
+<p>For a quick random number without a generator, <code>n.pick</code> on an <code>Integer</code> gives a whole number from <code>0</code> to <code>n - 1</code>, but it cannot be seeded.</p>
+</section></section><section class="level2" id="mathbig_integer"><h2 class="anchored" data-anchor-id="mathbig_integer"><code>math/Big_Integer</code></h2>
+<p><code>Big_Integer</code> holds a whole number of any size. An <code>Integer</code> has 64 bits and raises <code>Arithmetic_Overflow</code> past them; a <code>Big_Integer</code> grows as it needs to, for code that computes with large numbers, such as factorials, exact fractions or cryptography exercises. It is shipped as a Nex library under <code>lib/math/big_integer.nex</code>, built on Java's <code>java.math.BigInteger</code>. A <code>Big_Integer</code> never changes: each operation gives a new one.</p>
+<p>A contract doesn't need it. Arithmetic in a <code>require</code>, <code>ensure</code>, <code>invariant</code>, <code>variant</code> or <code>assert</code> already works on exact numbers (see "Arithmetic in contracts" in the syntax guide), so <code>a + b &lt;= Integer.MAX</code> means what it says with plain <code>Integer</code>s.</p>
+<section class="level3" id="biginteger-loading"><h3 class="anchored" data-anchor-id="biginteger-loading">Loading</h3>
+<pre class="nex"><code class="language-nex">intern math/Big_Integer
+</code></pre>
+</section><section class="level3" id="biginteger-support"><h3 class="anchored" data-anchor-id="biginteger-support">Support</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Target</th>
+<th>Supported</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>JVM REPL / interpreter</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td>Generated JVM code</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+</section><section class="level3" id="biginteger-construction"><h3 class="anchored" data-anchor-id="biginteger-construction">Construction</h3>
+<pre class="nex"><code class="language-nex">let a := create Big_Integer.from_integer(42)
+let b := create Big_Integer.from_string("-123456789012345678901234567890")
+</code></pre>
+<p><code>from_string</code> takes decimal digits, after an optional <code>-</code>, and nothing else: no <code>+</code>, spaces or <code>_</code>. <code>is_integer_text(s)</code> tells whether a string qualifies. <code>from_java</code> takes a <code>java.math.BigInteger</code> that a call inside <code>with "java"</code> returned.</p>
+</section><section class="level3" id="biginteger-operators"><h3 class="anchored" data-anchor-id="biginteger-operators">Operators</h3>
+<p><code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> and <code>^</code> are the features <code>plus</code>, <code>minus</code>, <code>times</code>, <code>quotient</code>, <code>remainder</code> and <code>power</code>. <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code> come from <code>Comparable</code>, and <code>=</code> compares values. Both operands must be <code>Big_Integer</code>s, except the exponent of <code>^</code>, which is an <code>Integer</code>:</p>
+<pre class="nex"><code class="language-nex">let one := create Big_Integer.from_integer(1)
+print(a + one)       -- 43
+print(a + 1)         -- type error: `plus` takes a Big_Integer
+print(a ^ 3)         -- 74088
+</code></pre>
+<p><code>/</code> and <code>%</code> round toward zero, as <code>Integer</code>'s do, so <code>-7 / 2</code> is <code>-3</code> and <code>-7 % 2</code> is <code>-1</code>.</p>
+<p>Most features have a contract, so a mistake in using one shows where it is made. They run Java code, so <code>nex check</code> calls them only with <code>--allow-effects</code>.</p>
+</section><section class="level3" id="biginteger-methods"><h3 class="anchored" data-anchor-id="biginteger-methods">Methods</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Arguments</th>
+<th>Returns</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>from_integer</code></td>
+<td><code>n: Integer</code></td>
+<td><code>Big_Integer</code></td>
+<td><code>n</code> as a <code>Big_Integer</code>.</td>
+</tr>
+<tr class="even">
+<td><code>from_string</code></td>
+<td><code>s: String</code></td>
+<td><code>Big_Integer</code></td>
+<td>The number <code>s</code> writes in decimal digits, after an optional <code>-</code>. Requires <code>is_integer_text(s)</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>from_java</code></td>
+<td><code>raw: Any</code></td>
+<td><code>Big_Integer</code></td>
+<td>The <code>java.math.BigInteger</code> <code>raw</code>. Requires <code>is_java_big_integer(raw)</code>.</td>
+</tr>
+<tr class="even">
+<td><code>plus</code> (<code>+</code>)</td>
+<td><code>other: Big_Integer</code></td>
+<td><code>Big_Integer</code></td>
+<td>This number plus <code>other</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>minus</code> (<code>-</code>)</td>
+<td><code>other: Big_Integer</code></td>
+<td><code>Big_Integer</code></td>
+<td>This number minus <code>other</code>.</td>
+</tr>
+<tr class="even">
+<td><code>times</code> (<code>*</code>)</td>
+<td><code>other: Big_Integer</code></td>
+<td><code>Big_Integer</code></td>
+<td>This number times <code>other</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>quotient</code> (<code>/</code>)</td>
+<td><code>other: Big_Integer</code></td>
+<td><code>Big_Integer</code></td>
+<td>This number divided by <code>other</code>, rounded toward zero. Requires <code>other</code> not to be zero.</td>
+</tr>
+<tr class="even">
+<td><code>remainder</code> (<code>%</code>)</td>
+<td><code>other: Big_Integer</code></td>
+<td><code>Big_Integer</code></td>
+<td>What is left after dividing by <code>other</code>, with this number's sign. Requires <code>other</code> not to be zero.</td>
+</tr>
+<tr class="odd">
+<td><code>power</code> (<code>^</code>)</td>
+<td><code>n: Integer</code></td>
+<td><code>Big_Integer</code></td>
+<td>This number to the power <code>n</code>. Requires <code>n &gt;= 0</code>, and a result of at most a million bits, as a power in a contract may have: for a number of <code>bit_length</code> B, <code>n</code> up to 1000000 / B. <code>0</code>, <code>1</code> and <code>-1</code> may have any <code>n</code> up to 2147483647.</td>
+</tr>
+<tr class="even">
+<td><code>negated</code></td>
+<td>none</td>
+<td><code>Big_Integer</code></td>
+<td>This number with the other sign.</td>
+</tr>
+<tr class="odd">
+<td><code>abs</code></td>
+<td>none</td>
+<td><code>Big_Integer</code></td>
+<td>This number without its sign.</td>
+</tr>
+<tr class="even">
+<td><code>sign</code></td>
+<td>none</td>
+<td><code>Integer</code></td>
+<td><code>-1</code>, <code>0</code> or <code>1</code>, as this number is negative, zero or positive.</td>
+</tr>
+<tr class="odd">
+<td><code>bit_length</code></td>
+<td>none</td>
+<td><code>Integer</code></td>
+<td>How many bits this number has, without its sign: <code>0</code> for 0, <code>3</code> for 5 and -5.</td>
+</tr>
+<tr class="even">
+<td><code>is_zero</code></td>
+<td>none</td>
+<td><code>Boolean</code></td>
+<td>Whether this number is 0.</td>
+</tr>
+<tr class="odd">
+<td><code>gcd</code></td>
+<td><code>other: Big_Integer</code></td>
+<td><code>Big_Integer</code></td>
+<td>The greatest common divisor: the largest number that divides both, and 0 when both are 0.</td>
+</tr>
+<tr class="even">
+<td><code>fits_integer</code></td>
+<td>none</td>
+<td><code>Boolean</code></td>
+<td>Whether this number is from <code>Integer.MIN</code> to <code>Integer.MAX</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>to_integer</code></td>
+<td>none</td>
+<td><code>Integer</code></td>
+<td>This number as an <code>Integer</code>. Requires <code>fits_integer</code>.</td>
+</tr>
+<tr class="even">
+<td><code>to_real</code></td>
+<td>none</td>
+<td><code>Real</code></td>
+<td>The <code>Real</code> nearest this number, infinite when it is too large for one.</td>
+</tr>
+<tr class="odd">
+<td><code>to_string</code></td>
+<td>none</td>
+<td><code>String</code></td>
+<td>This number in decimal digits, after a <code>-</code> when it is negative. <code>print</code> shows the same.</td>
+</tr>
+<tr class="even">
+<td><code>to_java</code></td>
+<td>none</td>
+<td><code>Any</code></td>
+<td>The <code>java.math.BigInteger</code> this number is, for use inside <code>with "java"</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>compare</code></td>
+<td><code>other: Any</code></td>
+<td><code>Integer</code></td>
+<td><code>-1</code>, <code>0</code> or <code>1</code>, as this number is less than, equal to or greater than <code>other</code>. Raises unless <code>other</code> is a <code>Big_Integer</code>.</td>
+</tr>
+<tr class="even">
+<td><code>equals</code></td>
+<td><code>other: Any</code></td>
+<td><code>Boolean</code></td>
+<td>Whether <code>other</code> is a <code>Big_Integer</code> of the same value.</td>
+</tr>
+<tr class="odd">
+<td><code>hash</code></td>
+<td>none</td>
+<td><code>Integer</code></td>
+<td>Equal numbers have equal hashes, so a <code>Big_Integer</code> can be a <code>Set</code> element or a <code>Map</code> key.</td>
+</tr>
+</tbody>
+</table>
+</section><section class="level3" id="biginteger-functions"><h3 class="anchored" data-anchor-id="biginteger-functions">Functions</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Arguments</th>
+<th>Returns</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>is_integer_text</code></td>
+<td><code>s: String</code></td>
+<td><code>Boolean</code></td>
+<td>Whether <code>s</code> is decimal digits after an optional <code>-</code>, as <code>from_string</code> requires.</td>
+</tr>
+<tr class="even">
+<td><code>is_java_big_integer</code></td>
+<td><code>raw: Any</code></td>
+<td><code>Boolean</code></td>
+<td>Whether <code>raw</code> is a <code>java.math.BigInteger</code>, as <code>from_java</code> requires.</td>
+</tr>
+</tbody>
+</table>
+</section><section class="level3" id="biginteger-example"><h3 class="anchored" data-anchor-id="biginteger-example">Example</h3>
+<pre class="nex"><code class="language-nex">intern math/Big_Integer
+
+let f := create Big_Integer.from_integer(1)
+across 1 |..| 30 as i do
+  f := f * create Big_Integer.from_integer(i)
+end
+print(f)                     -- 265252859812191058636308480000000
+print(f.fits_integer)        -- false
+
+let two := create Big_Integer.from_integer(2)
+let big := two ^ 100
+print(big)                   -- 1267650600228229401496703205376
+print(big % create Big_Integer.from_integer(1000007))   -- 698635
+print(big &gt; f)               -- false
+
+let parsed := create Big_Integer.from_string("-42")
+print(parsed.abs.to_integer + 1)                       -- 43
+</code></pre></section></section>
 </div>
 <div class="next-cards"><a class="next-card" href="io.html"><small>← previous</small><b>IO Libraries</b></a><a class="next-card" href="text.html"><small>next →</small><b>Text Libraries</b></a></div>
 </main>

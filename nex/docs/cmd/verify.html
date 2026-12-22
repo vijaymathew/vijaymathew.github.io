@@ -538,8 +538,11 @@ other.length then</code>. A call Z3 proves is listed by <code>--all</code> as <e
 Z3</em>.</p>
 <p>Z3 is given what is known at the call: the values of the variables and
 the conditions checked there, as above. It must also show that checking
-the precondition raises nothing: that no operation overflows, and no
-divisor is 0. A condition with a part it cannot be given is not asked; a
+the precondition raises nothing: that no divisor is 0, and that a value
+used as an <code>Integer</code>, such as an argument, fits in one. Arithmetic in a
+contract does not overflow (see <a href="https://github.com/vijaymathew/nex/blob/main/docs/md/SYNTAX.md#arithmetic-in-contracts">Arithmetic in
+contracts</a>), so <code>a + b &lt;=
+Integer.MAX</code> is no obligation. A condition with a part it cannot be given is not asked; a
 known condition with one is left out of what Z3 is told.</p>
 <p>When Z3 finds values for which the call fails, the reason says so:
 <em>Z3 finds it fails when a is 5, b is 3</em>. Such values may be impossible in
@@ -586,18 +589,21 @@ contract, for every input its precondition allows. Each of these is an
 <em>obligation</em>:</p>
 <ul>
 <li>each operation that may raise: an <code>Integer</code> result that does not fit in
-  64 bits (<code>abs</code> of the least <code>Integer</code> among them), a division by 0,
-  <code>MIN / -1</code>, a negative exponent given to <code>^</code>, a position given to
+  64 bits (<code>abs</code> of the least <code>Integer</code> among them; in a contract, only one
+  used as an <code>Integer</code>, such as an argument), a division by 0, <code>MIN / -1</code>
+  (in code), a negative exponent given to <code>^</code>, a position given to
   <code>char_at</code> or <code>substring</code> that is outside the string, and one given to an
   array's <code>get</code>, <code>set</code>, <code>add_at</code> or <code>remove</code> that is outside the array.
   Each is an obligation even where a part of it is something <code>nex verify</code>
   does not follow, as in <code>100 / r.to_real.round</code>: it is then unknown, with
   that part as the reason, unless running the routine shows it failing.
   Z3 is not given powers, so whether <code>a ^ b</code> fits is known only for two
-  numbers written out, as <code>2 ^ 10</code>;</li>
+  numbers written out, as <code>2 ^ 10</code>. In a contract, a power fits when it has
+  at most a million bits, and the obligation says so;</li>
 <li>each <code>assert</code>;</li>
-<li>each clause of the <code>ensure</code>, where the body ends. A postcondition that
-  overflows fails too, though <code>result</code> is right.</li>
+<li>each clause of the <code>ensure</code>, where the body ends. Its arithmetic does not
+  overflow, but a value it uses as an <code>Integer</code>, such as an argument, must
+  fit in one.</li>
 </ul>
 <pre class="text"><code class="language-text">report.nex: 3 routines, 4 obligations
   proved   2
@@ -631,7 +637,8 @@ guessed at:</p>
   a <code>String</code>, <code>length</code>, <code>index_of</code>, <code>contains</code>, <code>starts_with</code>,
   <code>ends_with</code>, <code>substring</code>, <code>char_at</code>, <code>trim</code>, <code>to_integer</code> and
   <code>to_string</code>; of an <code>Integer</code>, <code>to_string</code>, <code>to_integer</code>, <code>to_real</code>,
-  <code>abs</code>, <code>min</code> and <code>max</code>; of a <code>Real</code>, those under <a href="#reals">Reals</a>; of a
+  <code>abs</code>, <code>min</code>, <code>max</code>, <code>can_add</code>, <code>can_subtract</code> and <code>can_multiply</code>; of a
+  <code>Real</code>, those under <a href="#reals">Reals</a>; of a
   <code>Char</code>, <code>to_string</code> and <code>to_integer</code>; of a <code>Boolean</code>, <code>to_string</code>; and
   of an array (see <a href="#arrays">Arrays</a>). The reason names it;</li>
 <li>a block with a <code>rescue</code>: what it asks is not checked, and what it
@@ -1483,19 +1490,21 @@ its precondition at that call.</p>
   proved   0
   failed   1
 
-  line 34   percent(done, total - done)  FAILED  whole_positive: whole &gt; 0
-            whole is total - done, which is from -9223372036854775807 to
-            999 here; Z3 finds it fails when done is 0, total is 0, and
-            share(0, 0) breaks it
+  line 12   percent(a, b - a)  FAILED  whole_positive: whole &gt; 0
+            whole is b - a, which is 1998 or less here; Z3 finds it
+            fails when a is 0, b is 0, and share(0, 0) breaks it
 
-report.nex: 3 routines, 19 obligations
-  proved   15
+report.nex: 3 routines, 5 obligations
+  proved   3
   failed   2
-  unknown  2
 
-  quotient, line 1
-    line 20   FAILED  `(result + 1) * b` fits in an Integer
-              quotient(9223372036854775807, 1317624576693539401) breaks it
+  percent, line 1
+    line 5    FAILED  `part * 100` fits in an Integer
+              percent(92233720368547759, 1) breaks it
+
+  total_cents, line 15
+    line 19   FAILED  `dollars * 100` fits in an Integer
+              total_cents(92321855328997375) breaks it
 </code></pre>
 <p>When the run does not break it, the obligation stays unknown, and the
 reason says what the run did: it <em>does not break it</em> (with a loop, a sign
