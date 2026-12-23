@@ -64,6 +64,7 @@
 <li><a href="#proving-routines">Proving routines</a>
 <ul>
 <li><a href="#reals">Reals</a></li>
+<li><a href="#powers">Powers</a></li>
 <li><a href="#big-integers">Big integers</a></li>
 <li><a href="#arrays">Arrays</a></li>
 <li><a href="#maps-and-sets">Maps and sets</a></li>
@@ -598,8 +599,8 @@ contract, for every input its precondition allows. Each of these is an
   Each is an obligation even where a part of it is something <code>nex verify</code>
   does not follow, as in <code>100 / r.to_real.round</code>: it is then unknown, with
   that part as the reason, unless running the routine shows it failing.
-  Z3 is not given powers, so whether <code>a ^ b</code> fits is known only for two
-  numbers written out, as <code>2 ^ 10</code>. In a contract, a power fits when it has
+  A power's obligation is that its exponent is at most the greatest that
+  fits (see <a href="#powers">Powers</a>). In a contract, a power fits when it has
   at most a million bits, and the obligation says so;</li>
 <li>each <code>assert</code>;</li>
 <li>each clause of the <code>ensure</code>, where the body ends. Its arithmetic does not
@@ -712,13 +713,51 @@ Z3 decides comparisons and sums quickly, but often gives up on a product
 or a quotient of two values; a map with <code>Real</code> keys and a set of <code>Real</code>s
 are not followed. In a call's precondition, a <code>Real</code> is still decided only
 by what is known of its range (see <a href="#what-it-proves">What it proves</a>).</p>
+</section><section class="level3" id="powers"><h3 class="anchored" data-anchor-id="powers">Powers</h3>
+<p><code>b ^ e</code> is followed whatever its exponent. With a base written out, as in
+<code>2 ^ n</code>, its value is known for each exponent that fits, and so is that it
+is 1 for an exponent of 0, <code>b</code> times the power before for the others, and,
+for a base above 1, more than its exponent and larger for a larger one. It
+fits in an <code>Integer</code> exactly when the exponent is at most the greatest
+that does: 62 for <code>2</code>, 63 for <code>-2</code>, 18 for <code>10</code>. A base of <code>-1</code>, <code>0</code> or
+<code>1</code> always fits. With an exponent written out, up to 8, it is a product:
+<code>x ^ 3</code> is <code>x * x * x</code>. With neither, it is the base times the power
+before, as far as an exponent of 8.</p>
+<p>So a bound such as <code>2 ^ n</code> can be written in a contract, where it is
+exact, and proved by induction:</p>
+<pre class="nex"><code class="language-nex">function fib(n: Integer): Integer
+require
+  natural: n &gt;= 0 and n &lt;= 63
+variant
+  n
+do
+  if n &lt; 2 then
+    result := n
+  else
+    result := fib(n - 2) + fib(n - 1)
+  end
+ensure
+  bounded: 0 &lt;= result and result &lt;= 2 ^ n
+end
+</code></pre>
+<p>Every obligation is proved: the two recursive calls give at most
+<code>2 ^ (n - 2) + 2 ^ (n - 1)</code>, which is at most <code>2 ^ n</code>, and for <code>n</code> up to
+63 it fits. Without <code>bounded</code>, the sum in the body is unknown, since
+nothing says what <code>fib</code> returns. With it, <code>fib</code> can be used as a
+definition (see <a href="#functions-as-definitions">Functions as definitions</a>):
+<code>examples/proofs/fibonacci.nex</code> proves a loop computes it.</p>
+<p><code>^</code> binds as <code>*</code> does and groups to the left, so <code>2 * 2 ^ n</code> is
+<code>4 ^ n</code>: write <code>2 * (2 ^ n)</code>. In a call's precondition, a power is
+still decided only by what is known of its range (see
+<a href="#what-it-proves">What it proves</a>).</p>
 </section><section class="level3" id="big-integers"><h3 class="anchored" data-anchor-id="big-integers">Big integers</h3>
 <p>A <code>Big_Integer</code> of the library (<code>intern math/Big_Integer</code>) is followed as
 the number it is, with no limit on its size, and each of its features as
 what it computes: <code>+ - * / %</code> and their names, <code>negated</code>, <code>abs</code>, <code>sign</code>,
 <code>is_zero</code>, <code>compare</code>, <code>equals</code>, the comparisons, <code>fits_integer</code>,
-<code>to_integer</code>, <code>to_real</code>, <code>to_string</code>, and <code>from_integer</code> and
-<code>from_string</code> to make one. Of <code>gcd</code> and <code>bit_length</code>, only what their
+<code>to_integer</code>, <code>to_real</code>, <code>to_string</code>, <code>from_integer</code> and <code>from_string</code> to
+make one, and the constants <code>ZERO</code>, <code>ONE</code>, <code>TWO</code> and <code>TEN</code>. <code>==</code>, which
+asks for the same object, is not followed. Of <code>gcd</code> and <code>bit_length</code>, only what their
 postconditions say is known.</p>
 <pre class="nex"><code class="language-nex">intern math/Big_Integer
 
@@ -751,7 +790,8 @@ an obligation of the routine that calls it, as dividing by zero is for an
 <code>from_string</code>; and, for <code>^</code> and <code>power</code>, an exponent that is not negative
 and a result of at most a million bits. The size of a power is known
 only for numbers written out, as in <code>2 ^ 64</code>, or a base of <code>-1</code>, <code>0</code> or
-<code>1</code>: so <code>x ^ 2</code> is unknown, and <code>x * x</code> is the way to write it. Where Z3
+<code>1</code>: so, unlike an <code>Integer</code>'s, a <code>Big_Integer</code>'s <code>x ^ 2</code> is unknown, and
+<code>x * x</code> is the way to write it. Where Z3
 finds that one may fail, <code>nex verify</code> runs the routine with a
 <code>Big_Integer</code> made from Z3's number:</p>
 <pre class="text"><code class="language-text">  half_of, line 3
