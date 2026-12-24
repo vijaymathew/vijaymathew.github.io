@@ -140,11 +140,12 @@ report.nex: 3 calls with preconditions
             whole is count, which can be any Integer here; Z3 finds it fails when count is -992, and report([], 0, -992, 0) breaks it
 
   line 21   pick(items, i)         in_range: i &lt; items.length
-            nothing here shows that i &lt; items.length holds; an `if` or a `require` that checks it would prove the call
+            nothing here shows that i &lt; items.length holds; an `if` or a `require` that checks it would prove the call; Z3 finds it fails when i is 0, items.length is 0; report([], 0, 0, 0) stops first on another failure: Precondition violation: whole_positive
 
 A proof assumes that the routine making the call was itself called with
-its precondition met. That is checked when the program runs, but not
-under --skip-contracts.
+its precondition met, and that a routine a precondition calls meets its
+postcondition. Both are checked when the program runs, but not under
+--skip-contracts.
 
 report.nex: 2 routines, 3 obligations
   proved   1
@@ -546,6 +547,66 @@ contract does not overflow (see <a href="https://github.com/vijaymathew/nex/blob
 contracts</a>), so <code>a + b &lt;=
 Integer.MAX</code> is no obligation. A condition with a part it cannot be given is not asked; a
 known condition with one is left out of what Z3 is told.</p>
+<p>Z3 reads the precondition at the call, with each parameter replaced by
+its argument. An argument that is a name or a constant is read as it is,
+whatever its type, so a condition checked about it counts. In a routine
+that requires <code>lo &lt; hi and hi &lt;= s.length</code>, the call <code>part(s, lo + 1,
+hi)</code> of a routine that requires <code>lo &lt;= hi and hi &lt;= s.length</code> is proved:
+<code>hi &lt;= s.length</code> is known of the same <code>s</code>. Any other argument was
+evaluated once, before the precondition, so nothing known of the
+expression is known of it: <code>part(make(hi), lo + 1, hi)</code> is not proved by
+a check of <code>hi &lt;= make(hi).length</code>.</p>
+<p>A call in the precondition that <code>nex verify</code> does not otherwise follow,
+such as <code>b.size</code>, <code>s.length</code> or <code>weight(k)</code>, is a value Z3 does not
+know, but the same call of the same values is one value. So what the code
+checked of it counts, whatever form the check takes: inside <code>if b.size &gt; 3
+then</code>, the call <code>take(b, 3)</code> of a routine that requires <code>n &lt;= b.size</code> is
+proved. What was checked counts only while it still holds, as above: a
+check of <code>b.size</code> stops counting where <code>b</code> may change. And an object is
+known only by its name, so a check of <code>a.size</code> says nothing of <code>b.size</code>:
+<code>a</code> and <code>b</code> may be two objects.</p>
+<p>Such a call must give an <code>Integer</code>, a <code>Boolean</code>, a <code>String</code> or an object,
+not a value that may be <code>nil</code>. It must change nothing and read nothing
+outside the program, and a free function must be pure, so that each call
+gives one answer. Checking the precondition runs it, which must raise
+nothing. A field or a constant never raises, nor do <code>length</code> or <code>size</code>,
+<code>is_empty</code>, <code>contains</code> and <code>contains_key</code> of a collection, nor a call that a condition
+still holding here already made. Any other routine is taken to raise
+nothing when its own precondition holds, and Z3 must show that it does.
+Only that one level is read: a call in that precondition must be one of
+those that never raise, or have no precondition of its own. When
+evaluating the call's target or arguments may change something, Z3 is not
+asked about any of this.</p>
+<p>A collection's <code>length</code> (an <code>Array</code>'s) or <code>size</code> (a <code>Map</code>'s or a <code>Set</code>'s)
+is never below 0, and <code>is_empty</code> is a length of 0, so a call
+<code>part(s, 0, s.length)</code> of a routine that requires <code>0 &lt;= lo and lo &lt;= hi and
+hi &lt;= s.length</code> is proved. An array, set or map literal of constants and
+names is read into the precondition as it is: an array literal's length
+and elements are known, so <code>part([1, 2, 3, 4, 5], 0, 3)</code> is proved. A set
+or map literal's size is at most its number of elements or entries, since
+they may repeat, and at least 1 when it has any. <code>get</code> of an <code>Array</code> is a
+value Z3 does not know, and Z3 must show that the position is within the
+array.</p>
+<p>An argument that is an expression, of a parameter that is an <code>Integer</code>,
+a <code>Boolean</code>, a <code>String</code> or a <code>Real</code>, is read into the precondition too,
+as <code>s.length</code> above. When it reads something that may change, it is read
+again when the precondition is, so only where evaluating the call's
+target and arguments changes nothing.</p>
+<p>What a routine's postcondition says of its result is known of each call
+of it, where its precondition holds: a query <code>count</code> that ensures `result</p>
+<blockquote>
+<p>= 0<code>proves a call that requires</code>0 &lt;= b.count<code>, and</code>v2.decide(tier,
+risk)<code>, whose postcondition lists the three strings it may return,
+proves a call that requires</code>value /= ""<code>. Only the routine's own
+postcondition is used, not one it inherits, and a clause that reads</code>old<code>or says something of an object result is left out. This relies on the
+postcondition holding, which is checked when the program runs, but not
+under</code>--skip-contracts`.</p>
+</blockquote>
+<p>When Z3 finds values that break the precondition, the reason names a
+call's value as it is written: <em>Z3 finds it fails when b.size is 2</em>. When
+the call is in a function with an <code>Array</code> parameter, the run that checks
+those values (see <a href="#running-what-z3-finds">Running what Z3 finds</a>) is
+given the array Z3 found.</p>
 <p>When Z3 finds values for which the call fails, the reason says so:
 <em>Z3 finds it fails when a is 5, b is 3</em>. Such values may be impossible in
 practice, when something that rules them out is not known at the call. So
