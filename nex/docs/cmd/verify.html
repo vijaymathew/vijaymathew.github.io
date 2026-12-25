@@ -252,17 +252,28 @@ end
 
 report("Ada", [72, 91])
 </code></pre>
-<pre class="text"><code class="language-text">scores.nex: 1 call with preconditions
+<pre class="text"><code class="language-text">$ nex verify scores.nex
+scores.nex: 1 call with preconditions
   proved   0
-  unknown  1
+  failed   1
 
-  line 13   best(scores)  not_empty: scores.length &gt; 0
-            nothing here shows that scores.length &gt; 0 holds; an `if` or a `require` that checks it would prove the call
+  line 13   best(scores)  FAILED  not_empty: scores.length &gt; 0
+            nothing here shows that scores.length &gt; 0 holds; an `if` or a `require` that checks it would prove the call; Z3 finds it fails when scores.length is 0, and report("", []) breaks it
+
+scores.nex: 1 routine, 1 obligation
+  proved   1
+
+  best, line 1
+    line 6: this loop has no invariant, so after it nothing is known of result but that `until` holds
 </code></pre>
-<p><code>report</code> can be called with no scores, and <code>best</code> cannot. The answer is
-<em>unknown</em>, not <em>failed</em>: <code>report</code> prints, so <code>nex verify</code> does not run it to
-make sure. The reason says what would settle it. Check first, and the call
-is proved:</p>
+<p><code>report</code> can be called with no scores, and <code>best</code> cannot. Z3 finds that
+an empty array breaks the call, and <code>nex verify</code> makes sure before it calls
+it failed: it runs <code>report("", [])</code>, which stops at the call of <code>best</code>
+(see <a href="#running-what-z3-finds">Running what Z3 finds</a>). That <code>report</code>
+prints does not stop it being run, and what a run prints is not shown. The
+reason also says what would settle it.
+The note on <code>best</code>'s loop is harmless here, since <code>best</code> promises nothing
+of its result (see <a href="#loops">Loops</a>). Check first, and the call is proved:</p>
 <pre class="nex"><code class="language-nex">  if scores.length &gt; 0 then
     let top := best(scores)
     print(name + ": " + top.to_string)
@@ -319,7 +330,7 @@ end
 </code></pre>
 <p>The constructor keeps the invariant, but <code>withdraw</code> does not: nothing stops
 it taking 1 from an empty account. The missing rule belongs in its
-precondition, and with it all five obligations are proved:</p>
+precondition, and with it all four obligations are proved:</p>
 <pre class="nex"><code class="language-nex">    require
       positive: amount &gt; 0
       enough: amount &lt;= balance
@@ -593,15 +604,14 @@ as <code>s.length</code> above. When it reads something that may change, it is r
 again when the precondition is, so only where evaluating the call's
 target and arguments changes nothing.</p>
 <p>What a routine's postcondition says of its result is known of each call
-of it, where its precondition holds: a query <code>count</code> that ensures `result</p>
-<blockquote>
-<p>= 0<code>proves a call that requires</code>0 &lt;= b.count<code>, and</code>v2.decide(tier,
-risk)<code>, whose postcondition lists the three strings it may return,
-proves a call that requires</code>value /= ""<code>. Only the routine's own
-postcondition is used, not one it inherits, and a clause that reads</code>old<code>or says something of an object result is left out. This relies on the
+of it, where its precondition holds: a query <code>count</code> that ensures <code>result &gt;= 0</code>
+proves a call that requires <code>0 &lt;= b.count</code>, and <code>v2.decide(tier,
+risk)</code>, whose postcondition lists the three strings it may return,
+proves a call that requires <code>value /= ""</code>. Only the routine's own
+postcondition is used, not one it inherits, and a clause that reads <code>old</code>
+or says something of an object result is left out. This relies on the
 postcondition holding, which is checked when the program runs, but not
-under</code>--skip-contracts`.</p>
-</blockquote>
+under <code>--skip-contracts</code>.</p>
 <p>When Z3 finds values that break the precondition, the reason names a
 call's value as it is written: <em>Z3 finds it fails when b.size is 2</em>. When
 the call is in a function with an <code>Array</code> parameter, the run that checks
@@ -1330,10 +1340,7 @@ holds where a pass starts. When an invariant says too little, the reason
 gives the state a pass starts in, which the invariant allows but no real
 pass may reach:</p>
 <pre class="text"><code class="language-text">    line 19   rest: a - result * b &gt;= 0
-              Z3 finds it fails when a is 1000, b is 1; after the loop,
-              result is 9223372036854775807, but quotient(1000, 1) does
-              not break it: the invariant of the loop at line 6 may say
-              too little
+              Z3 finds it fails when a is 1000, b is 1; after the loop, result is 9223372036854775807, but quotient(1000, 1) does not break it: the invariant of the loop at line 6 may say too little
 </code></pre>
 <p>Here the invariant lacks <code>left &gt;= 0</code>, so after the loop it allows a
 <code>result</code> too large, which the run with those values does not reach.</p>
@@ -1643,8 +1650,7 @@ its precondition at that call.</p>
   failed   1
 
   line 12   percent(a, b - a)  FAILED  whole_positive: whole &gt; 0
-            whole is b - a, which is 1998 or less here; Z3 finds it
-            fails when a is 0, b is 0, and share(0, 0) breaks it
+            whole is b - a, which is 1998 or less here; Z3 finds it fails when a is 0, b is 0, and share(0, 0) breaks it
 
 report.nex: 3 routines, 5 obligations
   proved   3
@@ -1669,7 +1675,8 @@ overflow needs larger ones.</p>
 program, as <code>nex check</code> decides it: one that uses <code>console</code>, files, the
 network, the clock or tasks is not, and neither is a method, which needs
 an object Z3's values do not give. The reason then says why it was not
-run. Nothing is run without Z3.</p>
+run. One that prints is run, and what it prints is not shown. Nothing is
+run without Z3.</p>
 </section></section><section class="level2" id="why-a-call-is-unknown"><h2 class="anchored" data-anchor-id="why-a-call-is-unknown">Why a call is unknown</h2>
 <p>The reason says what to do next:</p>
 <ul>
