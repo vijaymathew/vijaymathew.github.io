@@ -14,7 +14,7 @@
   "href": "index.html#contents",
   "title": "Nex Command Reference",
   "section": "Contents",
-  "text": "Contents\nRunning a Program\n: \nnex FILE\nThe REPL\n: \nnex\n, \nnex repl\nCompiling\n: \nnex compile jvm\nTesting Against Contracts\n: \nnex check\nVerifying Contracts\n: \nnex verify\n (experimental)\nFormatting\n: \nnex format\nGenerating Documentation\n: \nnex doc\nEvaluating a Snippet\n: \nnex eval\nOther Commands\n: \nnex lsp\n, \nnex help\n, \nnex version\nThe Launcher and its Environment\n: \n--classpath\n,\n  \nNEX_HOME\n, \nJAVA_HOME\n, \nJ_OPTIONS",
+  "text": "Contents\nRunning a Program\n: \nnex FILE\nThe REPL\n: \nnex\n, \nnex repl\nCompiling\n: \nnex compile jvm\nTesting Against Contracts\n: \nnex check\nVerifying Contracts\n: \nnex verify\n (experimental)\nComparing Contracts\n: \nnex contracts\nFinding Weak Contracts\n: \nnex weak\nFormatting\n: \nnex format\nGenerating Documentation\n: \nnex doc\nEvaluating a Snippet\n: \nnex eval\nOther Commands\n: \nnex lsp\n, \nnex help\n, \nnex version\nThe Launcher and its Environment\n: \n--classpath\n,\n  \nNEX_HOME\n, \nJAVA_HOME\n, \nJ_OPTIONS",
   "crumbs": [
    "Nex Command Reference"
   ]
@@ -24,7 +24,7 @@
   "href": "index.html#summary",
   "title": "Nex Command Reference",
   "section": "Summary",
-  "text": "Summary\nnex                                   Start the REPL\nnex FILE [options] [program-args]     Run a program\nnex compile jvm FILE [output-dir]     Compile a program to a JAR\nnex check FILE [options]              Test a file's classes against their contracts\nnex verify FILE [options]             Prove that calls and routines keep their contracts\nnex format FILE|DIR                   Format source files in place\nnex doc FILE|DIR [output]             Generate Markdown documentation\nnex eval CODE                         Run a snippet of Nex code\nnex lsp                               Start the language server\nnex help                              Show the help message\nnex version                           Show the Nex version",
+  "text": "Summary\nnex                                   Start the REPL\nnex FILE [options] [program-args]     Run a program\nnex compile jvm FILE [output-dir]     Compile a program to a JAR\nnex check FILE [options]              Test a file's classes against their contracts\nnex verify FILE [options]             Prove that calls and routines keep their contracts\nnex contracts BASELINE CANDIDATE      Show which changes to a file touch its contracts\nnex weak FILE [options]               Look for contracts that another body meets too\nnex format FILE|DIR                   Format source files in place\nnex doc FILE|DIR [output]             Generate Markdown documentation\nnex eval CODE                         Run a snippet of Nex code\nnex lsp                               Start the language server\nnex help                              Show the help message\nnex version                           Show the Nex version",
   "crumbs": [
    "Nex Command Reference"
   ]
@@ -254,7 +254,7 @@
   "href": "check.html",
   "title": "Testing Against Contracts",
   "section": "",
-  "text": "nex check FILE [options]\nTests the classes and free functions of \nFILE\n against the contracts they\nalready have, with no tests to write. For each class it creates objects and\ncalls their public routines in random sequences, with generated arguments.\nEach way it finds to break a contract is reported, shrunk to the shortest\nsequence of Nex statements it can find that shows it:\n$ nex check examples/stack.nex\nChecking examples/stack.nex (seed 1, compiled)\nclass Stack[Integer]: 100 sequences, 1024 calls (292 rejected by preconditions)\n  FAIL  Class invariant `positive_capacity` does not hold after Stack.make\n        shortest example found (1 step):\n        let o1 := create Stack[Integer].make(0)    -- Class invariant violation: positive_capacity\n  FAIL  Class invariant `valid_top` does not hold after Stack.make\n        shortest example found (1 step):\n        let o1 := create Stack[Integer].make(-1)    -- Class invariant violation: valid_top\n  note  no postcondition, so only crashes and broken invariants can be found in: clear, is_empty, is_full, peek, size\n2 failures found. The examples are saved in examples/.nex-check/stack.edn and tried first next time.\nTo repeat this run: nex check examples/stack.nex --seed 1\nHere \nmake\n needs \nrequire capacity > 0\n.",
+  "text": "nex check FILE [options]\nTests the classes and free functions of \nFILE\n against the contracts they\nalready have, with no tests to write. For each class it creates objects and\ncalls their public routines in random sequences, with generated arguments.\nEach way it finds to break a contract is reported, shrunk to the shortest\nsequence of Nex statements it can find that shows it. For a copy of\nexamples/stack.nex\n whose \nmake\n has lost its \nrequire\n:\n$ nex check stack.nex\nChecking stack.nex (seed 1, compiled)\nclass Stack[Integer]: 100 sequences, 1024 calls (292 rejected by preconditions)\n  FAIL  Class invariant `positive_capacity` does not hold after Stack.make\n        shortest example found (1 step):\n        let o1 := create Stack[Integer].make(0)    -- Class invariant violation: positive_capacity\n  FAIL  Class invariant `valid_top` does not hold after Stack.make\n        shortest example found (1 step):\n        let o1 := create Stack[Integer].make(-1)    -- Class invariant violation: valid_top\n  note  no postcondition, so only crashes and broken invariants can be found in: clear, is_empty, is_full, peek, size\n2 failures found. The examples are saved in .nex-check/stack.edn and tried first next time.\nTo repeat this run: nex check stack.nex --seed 1\nHere \nmake\n needs \nrequire positive: capacity > 0\n.",
   "crumbs": [
    "Testing Against Contracts"
   ]
@@ -444,7 +444,7 @@
   "href": "verify.html#checking-code-an-assistant-wrote",
   "title": "Verifying Contracts",
   "section": "Checking code an assistant wrote",
-  "text": "Checking code an assistant wrote\nA contract is a good way to say what you want from an AI assistant, and\nnex verify\n a quick way to find out whether you got it:\nWrite the header and the contract yourself, or read them closely if you\n   did not. A proof is only as good as the contract: \nclamp\n would also be\n   proved if it always returned \nlow\n.\nLet the assistant write the body.\nRun \nnex verify --strict FILE\n, and give the assistant the report. It\n   names the line, the clause and, where there is one, a call that breaks\n   it, which is more to go on than \"it does not work\".\nRepeat until the command ends with status 0.\nKeep an eye on the contract while this goes on. An assistant can make a\nreport clean by weakening the \nensure\n or by asking for more in the\nrequire\n, so a change to either is yours to approve.\n--strict\n counts what is unknown as well as what failed, which makes the\ncommand fit for a build script. For what stays unknown, use \nnex\ncheck\n and tests.",
+  "text": "Checking code an assistant wrote\nA contract is a good way to say what you want from an AI assistant, and\nnex verify\n a quick way to find out whether you got it:\nWrite the header and the contract yourself, or read them closely if you\n   did not. A proof is only as good as the contract: \nclamp\n would also be\n   proved if it always returned \nlow\n.\nLet the assistant write the body.\nRun \nnex verify --strict FILE\n, and give the assistant the report. It\n   names the line, the clause and, where there is one, a call that breaks\n   it, which is more to go on than \"it does not work\".\nRepeat until the command ends with status 0.\nKeep an eye on the contract while this goes on. An assistant can make a\nreport clean by weakening the \nensure\n or by asking for more in the\nrequire\n, so a change to either is yours to approve. \nnex\ncontracts\n shows each one.\nnex-repair\n does all of this with\na model, and asks you about each such change.\n--strict\n counts what is unknown as well as what failed, and any\ngap\n in a proof, which makes the command fit for a build script. A\nprogram that gives the report to the assistant can read it as data, with\n--json\n. For what stays unknown, use \nnex\ncheck\n and tests.",
   "crumbs": [
    "Verifying Contracts"
   ]
@@ -734,7 +734,27 @@
   "href": "verify.html#what-is-not-verified",
   "title": "Verifying Contracts",
   "section": "What is not verified",
-  "text": "What is not verified\nRoutines and calls in files that \nFILE\n interns. Verify those files on\n  their own.\nCalls through \nsuper\n, and calls of a function held in a variable.\nRoutines that take or return something \nnex verify\n does not follow yet,\n  such as an array of arrays, and routines with a \nrescue\n. Calls inside\n  them are still checked. A loop without an invariant is checked, but\n  little is known after it.\nAny routine's body, when there is no Z3.\nA call of a free function or a constructor that the compiler can already\nshow always fails is a type error, so \nFILE\n does not type-check and is\nnot verified.",
+  "text": "What is not verified\nRoutines and calls in files that \nFILE\n interns. Verify those files on\n  their own.\nCalls through \nsuper\n, and calls of a function held in a variable.\nRoutines that take or return something \nnex verify\n does not follow yet,\n  such as an array of arrays, and routines with a \nrescue\n. Calls inside\n  them are still checked, and the report names each such routine. A loop\n  without an invariant is checked, but little is known after it.\nAny routine's body, when there is no Z3.\nA call of a free function or a constructor that the compiler can already\nshow always fails is a type error, so \nFILE\n does not type-check and is\nnot verified.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#gaps",
+  "href": "verify.html#gaps",
+  "title": "Verifying Contracts",
+  "section": "Gaps",
+  "text": "Gaps\nEvery obligation of a routine can be proved and the routine still not do\nwhat it seems to. The report says so in a note on the routine, and\n--strict\n counts each such \ngap\n as it counts an obligation not proved:\nGap\nMeaning\nnever-ends\nno call of it gets to the end of its body, so its postcondition is proved of nothing\nnever-called\nwhat holds where it starts, its precondition first of all, can never hold, so no call of it is allowed\nno-variant\nnothing shows that a loop ends\nnot-followed\na statement is not checked, such as a block with a \nrescue\nnot-checked\nnothing in the routine is checked: it has a \nrescue\n, or a parameter of a type \nnex verify\n does not follow\nunchecked-clause\na clause of a routine it calls was not checked before the call\nunproved-lemma\nit is, or assumes, a lemma that is not proved\nunproved-ghost\nit relies on ghost code that is not proved\nThis one never returns, and so never breaks its promise. Each\nobligation is proved, and \n--strict\n fails it all the same:\nfunction biggest(a, b: Integer): Integer\ndo\n  from\n    let i := 0\n  invariant\n    still: i = 0\n  until\n    i > 0\n  do\n    i := 0\n  end\n  result := a\nensure\n  at_least_b: result >= b\nend\n  biggest, line 1\n    no call of it gets to the end of its body, so its postcondition is proved of nothing\n    line 3: this loop has no variant, so nothing shows it ends\nA body that is only \nraise \"todo\"\n is reported the same way. \nnever-ends\n and\nnever-called\n are given only where Z3 shows them, so a routine without\nthem may still raise for most of what it is given: \nnex check\nfinds that. A routine that is meant never to return, such as one that\nalways raises an error, has the gap too.\nA loop with no invariant has a note too, but is no gap: less is known after\nit, and what is proved is still proved.\nWithout Z3 no routine is checked at all. \n--strict\n then fails for a file\nwith routines, unless \n--no-z3\n asked for that: it speaks only for the\ncalls.",
+  "crumbs": [
+   "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "verify.html#the-report-as-json",
+  "href": "verify.html#the-report-as-json",
+  "title": "Verifying Contracts",
+  "section": "The report as JSON",
+  "text": "The report as JSON\n--json\n writes the report as one JSON object, for a program to read.\nNothing else goes to stdout. It has the proved calls and obligations too,\nso \n--all\n changes nothing. A file with a syntax or type error, or that\ndoes not exist, gives an object too, with exit status 2.\nFor \nuse(x)\n with the body \nresult := 10 / x\n:\n{\n  \"format\": \"nex-verify\",\n  \"version\": 1,\n  \"nex\": \"0.8.7\",\n  \"file\": \"use.nex\",\n  \"status\": \"failed\",\n  \"prover\": {\"name\": \"z3\", \"state\": \"used\", \"version\": \"5.5.0\"},\n  \"summary\": {\n    \"calls\": {\"proved\": 0, \"failed\": 0, \"unknown\": 0},\n    \"obligations\": {\"proved\": 0, \"failed\": 1, \"unknown\": 0},\n    \"gaps\": 0\n  },\n  \"calls\": [],\n  \"routines\": [\n    {\n      \"id\": \"use\",\n      \"kind\": \"function\",\n      \"class\": null,\n      \"name\": \"use\",\n      \"line\": 1,\n      \"status\": \"failed\",\n      \"obligations\": [\n        {\n          \"id\": \"use/division:10 / x\",\n          \"kind\": \"division\",\n          \"result\": \"failed\",\n          \"line\": 3,\n          \"column\": 13,\n          \"label\": null,\n          \"text\": \"`10 / x` divides by a number other than 0, and is not MIN / -1\",\n          \"source\": \"10 / x\",\n          \"reason\": {\n            \"why\": \"counterexample\",\n            \"text\": \"use(0) breaks it\",\n            \"model\": {\"x\": 0},\n            \"run\": {\"result\": \"failed\", \"text\": \"use(0)\"},\n            \"depends_on\": []\n          }\n        }\n      ],\n      \"gaps\": [],\n      \"assumes\": []\n    }\n  ]\n}\nstatus\n is the worst result in the file, \nproved\n, \nunknown\n or\n  \nfailed\n, or \nerror\n, when there is \nerrors\n in place of the rest: a list\n  of \nline\n, \ncolumn\n and \nmessage\n. A gap makes it at best \nunknown\n, and\n  so does having no Z3 for a file with routines.\nprover\n says whether Z3 was \nused\n, \noff\n (\n--no-z3\n), \nmissing\n, or\n  \nfailed\n to run.\nroutines\n has each routine with something to check. An obligation's\n  \nlabel\n is its clause's, \nfrom\n the class it is inherited from, and\n  \nghost\n is \ntrue\n for ghost code. \ngaps\n are those \nabove\n, each\n  with a \nkind\n, \nline\n and \ntext\n. \nassumes\n is what the proof rests on\n  that is no defect: the \ninvariants\n of an object passed in, a function\n  used as a \ndefinition\n, a \nlemma\n.\ncalls\n has each call with a precondition: its \ncaller\n, a routine's\n  id or \nnull\n at the top level, its \ncallee\n, \ntext\n and \nresult\n, whether\n  it is ever \nreached\n, and its \nclauses\n, each with a \nresult\n and\n  \nreason\n.\nAn \nid\n has no line number in it, so it stays the same while other code\nis edited, and two reports can be compared: what is fixed, what is new. It\nis the routine, the kind, and the clause's label or else the source, with\n#2\n, \n#3\n added when that is not enough. A call's is the caller, \n/call:\nand its text.\nA \nreason\n is there for what is not proved. \ntext\n is what the text\nreport says, and \nwhy\n is one of:\nwhy\nMeaning\ncounterexample\nZ3 found values that break it: \nmodel\nundecided\nneither what is known here nor Z3 decides it\ncrashed\nZ3 crashed on it, twice\nnot-followed\nit uses something \nnex verify\n does not follow: \npart\nnot-shown\nnothing here shows that \ncondition\n holds\nchanged\nit was checked, but \nline\n may have changed it since\nnot-kept\na condition that would prove it cannot be relied on\nnever-holds\nit is false for every value the arguments may have\nmodel\n gives the values by name. A number that many JSON readers would\nchange, such as an Integer beyond 9007199254740991, is a string. \nsame\nlists names that are one array or object, and \nloop\n the values of a loop's\nvariables, \nat\n a \npass\n or \nafter\n it. \nrun\n says what running the routine\nwith them did: \nfailed\n, \nok\n, \nother\n, \ninvalid\n, \nhang\n or \nskipped\n; it\nis \nnull\n when there was no run. Only a \nfailed\n run, or \nnever-holds\n,\nmakes a result \nfailed\n: any other counterexample may be one no call\nreaches. \ndepends_on\n lists values nothing is known of, each with the\nline\n it comes from, which is often the line to change.\nversion\n goes up when a field is removed or renamed, or changes its\nmeaning. New fields, kinds and values of \nwhy\n do not raise it, so a\nprogram must accept ones it does not know.",
   "crumbs": [
    "Verifying Contracts"
   ]
@@ -744,7 +764,7 @@
   "href": "verify.html#options",
   "title": "Verifying Contracts",
   "section": "Options",
-  "text": "Options\nOption\nMeaning\n--all\nList the proved calls too\n--strict\nExit with status 1 when a call or an obligation of a routine is not proved\n--no-z3\nDo not use Z3, and do not download it\n--install-z3\nOnly download Z3 into \n~/.nex/z3\n, then stop (the installers run this)\n--help\nShow the options\n--classpath ENTRIES\n works as for \nnex FILE\n.",
+  "text": "Options\nOption\nMeaning\n--all\nList the proved calls too\n--strict\nExit with status 1 when a call or an obligation of a routine is not proved, or a proof has a \ngap\n, or Z3 was not found or could not be run\n--json\nWrite the \nreport as JSON\n--no-z3\nDo not use Z3, and do not download it\n--install-z3\nOnly download Z3 into \n~/.nex/z3\n, then stop (the installers run this)\n--help\nShow the options\n--classpath ENTRIES\n works as for \nnex FILE\n.",
   "crumbs": [
    "Verifying Contracts"
   ]
@@ -754,9 +774,149 @@
   "href": "verify.html#exit-status",
   "title": "Verifying Contracts",
   "section": "Exit status",
-  "text": "Exit status\n0: no call or obligation failed. Unknown ones do not count, unless\n  \n--strict\n is given.\n1: a call or an obligation failed, or, with \n--strict\n, one is unknown.\n2: \nFILE\n could not be verified: a syntax or type error.",
+  "text": "Exit status\n0: no call or obligation failed. Unknown ones do not count, unless\n  \n--strict\n is given.\n1: a call or an obligation failed, or, with \n--strict\n, one is unknown,\n  a proof has a gap, or no routine was checked since there is no Z3.\n2: \nFILE\n could not be verified: a syntax or type error, or, with\n  \n--json\n, no such file or a mistake in the options.",
   "crumbs": [
    "Verifying Contracts"
+  ]
+ },
+ {
+  "objectID": "contracts.html",
+  "href": "contracts.html",
+  "title": "Comparing Contracts",
+  "section": "",
+  "text": "nex contracts BASELINE CANDIDATE [--json] [--beside FILE]\nShows what a changed Nex file asks of whoever approved it before. It\ncompares \nBASELINE\n, the file as it was approved, with \nCANDIDATE\n, the file\nas it is now, and lists each change that touches what callers rely on. A\nchange of a routine's body is only named. For a clause that is rewritten,\nZ3 is asked \nwhich way it goes\n. No routine is checked or\nproved: for that there are \nnex check\n and\nnex verify\n.\nIt is meant for code someone else wrote, a colleague or an AI assistant. A\nfile can be made to pass \nnex verify\n by fixing the code or by weakening the\ncontract, and this tells the two apart.\n$ nex contracts old/stack.nex stack.nex\nstack.nex: 2 changes to decide\n  LOCKED    make (constructor of Stack), line 19\n            + require positive: capacity > 0\n            accepts less: callers must now meet it too\n            a call this no longer allows: make(0)\n  PROPOSED  Stack, line 83\n            + invariant counted: items.length = top_index + 1\n            promises more: each routine of the class, and of its heirs, must keep it\n            an object this no longer allows: one where max_size is 1 and top_index is 0 and items.length is 0\n  free: the body of clear (Stack)\nTo compare with a version kept by git:\ngit show main:stack.nex > /tmp/stack.nex\nnex contracts /tmp/stack.nex stack.nex\nFiles that are both copies, kept away from what they intern, need \n--beside\nFILE\n: what they intern is then looked for beside \nFILE\n.\nA file that \nBASELINE\n interns is looked for beside it, and then beside\nCANDIDATE\n, so the copy can be anywhere.",
+  "crumbs": [
+   "Comparing Contracts"
+  ]
+ },
+ {
+  "objectID": "contracts.html#the-levels",
+  "href": "contracts.html#the-levels",
+  "title": "Comparing Contracts",
+  "section": "The levels",
+  "text": "The levels\nLevel\nWhat is in it\nlocked\nthe \nrequire\n and \nensure\n of a public routine; its signature; that it is there and public; public fields; what a class inherits; a \ndeclare type\n; an \nintern\n or \nimport\n that is gone; the top-level statements; and what a locked contract rests on\nproposed\na class invariant, and what it rests on; a private routine's contract; a lemma's statement; an \nassert\n that is gone; a public routine, field or class that is new; a new \nintern\n or \nimport\n; a new way to fail; an argument that a routine did not change before\nfree\nbodies; the invariants and variants of loops; ghost code; new \nassert\ns and lemmas; private routines and fields that no contract reads; the names of parameters and labels; the order of clauses\nA locked change is one to refuse unless you meant it. A proposed one is\noften part of a good repair, such as an invariant that was missing, and\nneeds a look.",
+  "crumbs": [
+   "Comparing Contracts"
+  ]
+ },
+ {
+  "objectID": "contracts.html#what-a-contract-rests-on",
+  "href": "contracts.html#what-a-contract-rests-on",
+  "title": "Comparing Contracts",
+  "section": "What a contract rests on",
+  "text": "What a contract rests on\nA contract can keep its text and change its meaning:\nfunction max_of(a, b: Integer): Integer\ndo\n  result := a\nend\nfunction biggest(a, b: Integer): Integer\ndo\n  result := a\nensure\n  is_max: result = max_of(a, b)\nend\nSo the body of \nmax_of\n is locked, since the contract of \nbiggest\n reads it,\nand so is that of any function \nmax_of\n calls. A constant, a field and the\ncondition of a \ndeclare type\n are followed in the same way. So is something\nnew that takes a name a contract reads.\nNames are followed by name only: a contract that reads \nb.size\n rests on\nevery \nsize\n in the file. This can lock more than it needs to. A loop's\ninvariant and ghost code give a function no other meaning, so changing them\nis free there too.",
+  "crumbs": [
+   "Comparing Contracts"
+  ]
+ },
+ {
+  "objectID": "contracts.html#a-new-way-to-fail",
+  "href": "contracts.html#a-new-way-to-fail",
+  "title": "Comparing Contracts",
+  "section": "A new way to fail",
+  "text": "A new way to fail\nA contract says nothing of what a routine does instead of returning. Each of\nthese is proposed when the baseline did not have it:\na \nraise\n, or one that is there under another condition of an \nif\n;\na \nrescue\n;\na way to reach outside the program: files, the network, the clock, tasks\n  or Java, as \nnex check\n decides it.\nA loop that no longer ends is not found here. \nnex verify\n reports it as a\ngap\n.",
+  "crumbs": [
+   "Comparing Contracts"
+  ]
+ },
+ {
+  "objectID": "contracts.html#an-argument-that-is-changed",
+  "href": "contracts.html#an-argument-that-is-changed",
+  "title": "Comparing Contracts",
+  "section": "An argument that is changed",
+  "text": "An argument that is changed\nThis meets its contract, and \nnex verify\n proves it:\nfunction without_zeros(xs: Array[Integer]): Array[Integer]\ndo\n  result := xs\n  from\n    let i := 0\n  until\n    i = result.length\n  do\n    if result.get(i) = 0 then\n      result.remove(i)\n    else\n      i := i + 1\n    end\n  end\nensure\n  no_zeros: across result as x all x /= 0 end\nend\nBut \nresult\n is the caller's own array, which has lost its zeros. No contract\nhas to say so. So when a routine changes something it was given, and did not\nin the baseline, that is proposed:\n  PROPOSED  without_zeros, line 10\n            + it changes `xs`, by `result.remove(i)`\n            it may now change what its caller passed in\nFor a routine that is meant to, such as a \nsort\n in place, approve it.\nThis is read off the code, without types. A variable is followed to what it\nnames, so is what is reached through an argument, as \nbox.items\n or an\nelement of an array, and so is a call to another routine: by name, where\nthe type is not plain, which can report too much. It does not see a change\nmade later through an object that keeps what it was given, by a function\nvalue, or by Java code.",
+  "crumbs": [
+   "Comparing Contracts"
+  ]
+ },
+ {
+  "objectID": "contracts.html#directions",
+  "href": "contracts.html#directions",
+  "title": "Comparing Contracts",
+  "section": "Directions",
+  "text": "Directions\nA change of a contract says who is worse off:\nDirection\nWhen\nWho is affected\naccepts-less\nthe new \nrequire\n implies the old\ncallers, who must now meet it\naccepts-more\nthe old \nrequire\n implies the new\nthe body, which must handle more\naccepts-other\nneither does\ncallers: some calls are lost\npromises-more\nthe new \nensure\n implies the old\nheirs, which must keep it\npromises-less\nthe old \nensure\n implies the new\ncallers, who may rely on what is gone\npromises-other\nneither does\ncallers, the same\ninvariant-more\n, \ninvariant-less\n, \ninvariant-other\nthe same, of a class invariant\nthe class and its heirs; its callers\nsame\neach implies the other, as \n100 > b\n and \nb < 100\nnobody: it is written another way\nnot-known\nit could not be told\nread it as if callers are\nAll the clauses of a \nrequire\n, \nensure\n or invariant count together. Two\nensure\ns are compared for calls that meet the \nrequire\n, where that has\nnot changed.\nClauses that are only added, or only taken away, show it themselves. For\nothers Z3 is asked, and where it finds values that show the difference, they\nare given as an example:\n  LOCKED    f, line 3\n            - require low: a < 100\n            + require low: a < 10\n            accepts less: callers must now meet it too\n            a call this no longer allows: f(10, 0)\nAn argument no clause reads, and that has no simple value, is shown as\n...\n. An object the example is of is told by its fields, as in \npush(0)\nwhere max is 1 and size is 0\n: it may be one the class never makes.\nThe direction changes what is said, and not what is asked: a locked clause\nthat only says the same in other words is still locked.\nIt is \nnot-known\n:\nwithout Z3 (\nnex install z3\n), or when the candidate does not type-check;\nwhen what a clause reads is itself changed, as the body of a function it\n  calls, or when the two files intern or import different files;\nwhen a clause reads what \nnex verify\n does not follow, as the elements of\n  an array of objects;\nfor a \nrequire\n of a routine that redefines an inherited one.\nTo find an example, the clauses are run, and the functions they call. No\nother routine is.",
+  "crumbs": [
+   "Comparing Contracts"
+  ]
+ },
+ {
+  "objectID": "contracts.html#the-report-as-json",
+  "href": "contracts.html#the-report-as-json",
+  "title": "Comparing Contracts",
+  "section": "The report as JSON",
+  "text": "The report as JSON\n--json\n writes one JSON object, and nothing else, to stdout: \nformat\n(\n\"nex-contracts\"\n), \nversion\n, \nbaseline\n, \ncandidate\n, \nstatus\n (\n\"ok\"\n,\n\"to-decide\"\n or \n\"error\"\n) and \nchanges\n. With \n\"error\"\n there is \nerrors\nin place of \nchanges\n, a list of objects with a \nmessage\n. A change has:\nField\nMeaning\nlevel\n\"locked\"\n, \n\"proposed\"\n or \n\"free\"\nchange\nwhat changed: \nrequire\n, \nensure\n, \nsignature\n, \nbody\n, \ninvariant\n, \nclass\n, \nfield\n, \ntype\n, \nassert\n, \nraise\n, \nrescue\n, \neffect\n, \nargument\n, \nnew\n, \ngone\n, \nprivate\n, \npublic\n, \nintern\n, \nimport\n or \nstatements\nunit\nthe routine, field, class or type, as \nnex verify --json\n names it, or \nnull\n for the file\ntitle\n, \ntext\nwhat the text report says of it\nline\nthe line in the candidate, or, when \ngone\n is true, in the baseline\nremoved\n, \nadded\nthe clauses or declarations, as text\ndirection\none of those above, or \nnull\nexample\nthe example, as text, or \nnull",
+  "crumbs": [
+   "Comparing Contracts"
+  ]
+ },
+ {
+  "objectID": "contracts.html#exit-status",
+  "href": "contracts.html#exit-status",
+  "title": "Comparing Contracts",
+  "section": "Exit status",
+  "text": "Exit status\n0: nothing is locked or proposed.\n1: something is.\n2: the files could not be compared: one is not there or has a syntax\n  error, a file one of them interns is not found, or the options are wrong.",
+  "crumbs": [
+   "Comparing Contracts"
+  ]
+ },
+ {
+  "objectID": "weak.html",
+  "href": "weak.html",
+  "title": "Finding Weak Contracts",
+  "section": "",
+  "text": "nex weak FILE [options]\nLooks for contracts that say too little. A proof is only as good as the\ncontract: if it leaves something out, a wrong body is proved too, and\nnex verify\n cannot tell.\nnex weak\n takes each routine that \nnex verify\n proves and changes its body\nin small ways. When a changed body is proved as well, and does something\nelse when it is run, it is shown, with a call that tells the two apart:\n$ nex weak biggest.nex\nbiggest.nex: 1 contract tested, 1 met by a body that does something else\n  biggest, line 1\n    its whole body can be `result := 9223372036854775807`\n      biggest(0, 0) returns 9223372036854775807, and yours returns 0\nEach of these is proved too. Either the difference does not matter, or the\ncontract lacks a clause that says so.\nHere \nbiggest(a, b)\n promises only \nresult >= a and result >= b\n. With\none_of_them: result = a or result = b\n added to its \nensure\n, no other body\nis found.\nOnly you can say whether a clause is missing. A contract may leave something\nopen on purpose, such as which of two equal elements is found.",
+  "crumbs": [
+   "Finding Weak Contracts"
+  ]
+ },
+ {
+  "objectID": "weak.html#what-is-changed",
+  "href": "weak.html#what-is-changed",
+  "title": "Finding Weak Contracts",
+  "section": "What is changed",
+  "text": "What is changed\nThe whole body: left empty, or replaced by \nresult :=\n a parameter or a\n  simple value.\nOne statement: left out, or with another value of the same type,\n  also as an element of an array written out, \n[a, b]\n.\nOne condition: always true, always false, or with another comparison.\nOne operator or number: \n+\n for \n-\n, \nand\n for \nor\n, \n1\n for \n0\n.\nA loop's invariant and variant, an \nassert\n and ghost code are left as they\nare. At most three changed bodies are shown for a routine.\nTo compare two bodies, both are run with calls made as\nnex check\n makes them. What is compared is the result, each\narray, set or map passed in, and for an object its public fields and what\nits public queries return.",
+  "crumbs": [
+   "Finding Weak Contracts"
+  ]
+ },
+ {
+  "objectID": "weak.html#what-is-not-tested",
+  "href": "weak.html#what-is-not-tested",
+  "title": "Finding Weak Contracts",
+  "section": "What is not tested",
+  "text": "What is not tested\nThe report names these:\na routine with no \nensure\n, since it promises nothing\na routine that \nnex verify\n does not prove, or proves with a\n  \ngap\na private routine, or one no call could be made of, such as one that may\n  use files, the network, the clock, threads or Java\na function that a contract calls: what its body does is part of what that\n  contract says\nnex-repair\n runs this on the routines\nit touched, and asks about what is found.\nFinding nothing does not show that a contract is strong.\n Only small\nchanges are tried, one at a time, and a loop's invariant must hold for the\nchanged body too. So a body written in quite another way is not found.",
+  "crumbs": [
+   "Finding Weak Contracts"
+  ]
+ },
+ {
+  "objectID": "weak.html#options",
+  "href": "weak.html#options",
+  "title": "Finding Weak Contracts",
+  "section": "Options",
+  "text": "Options\nOption\nMeaning\n--routine NAME\nTest only this routine, as \nname\n or \nClass.name\n; give it again for each other one\n--seconds N\nTime limit for the whole run (default 60)\n--seed N\nSeed for the calls that are made (default 1)\n--json\nWrite the report as JSON\nIt needs Z3, as \nnex verify\n does.",
+  "crumbs": [
+   "Finding Weak Contracts"
+  ]
+ },
+ {
+  "objectID": "weak.html#exit-status",
+  "href": "weak.html#exit-status",
+  "title": "Finding Weak Contracts",
+  "section": "Exit status",
+  "text": "Exit status\nStatus\nMeaning\n0\nNo contract was found that another body meets\n1\nOne was\n2\nThe file could not be tested: a wrong option, a syntax or type error, or no Z3",
+  "crumbs": [
+   "Finding Weak Contracts"
+  ]
+ },
+ {
+  "objectID": "weak.html#the-json-report",
+  "href": "weak.html#the-json-report",
+  "title": "Finding Weak Contracts",
+  "section": "The JSON report",
+  "text": "The JSON report\n{\n  \"format\": \"nex-weak\",\n  \"version\": 1,\n  \"file\": \"biggest.nex\",\n  \"status\": \"weak\",\n  \"routines\": [\n    {\n      \"id\": \"biggest\",\n      \"line\": 1,\n      \"state\": \"weak\",\n      \"tried\": 18,\n      \"bodies\": [\n        {\n          \"line\": null,\n          \"whole\": true,\n          \"was\": null,\n          \"now\": \"result := 9223372036854775807\",\n          \"text\": \"its whole body can be `result := 9223372036854775807`\",\n          \"example\": {\n            \"before\": [],\n            \"call\": \"biggest(0, 0)\",\n            \"what\": \"result\",\n            \"changed\": \"9223372036854775807\",\n            \"own\": \"0\",\n            \"text\": \"biggest(0, 0) returns 9223372036854775807, and yours returns 0\"\n          }\n        }\n      ]\n    }\n  ]\n}\nstatus\n is \nweak\n, \nnone-found\n, \nno-prover\n or \nerror\n, with \nerrors\n.\nstate\n is \nweak\n, \nnone\n, \nno-ensure\n, \nnot-proved\n, \nnot-run\n,\n  \nread-by-contracts\n or \nno-time\n.\nnow\n is null when the statement \nwas\n is left out, or the body is empty.\nbefore\n has the statements to run before \ncall\n.\nwhat\n is \nresult\n, \nargument NAME\n, \nfield NAME\n or \nquery NAME\n.",
+  "crumbs": [
+   "Finding Weak Contracts"
   ]
  },
  {
@@ -844,7 +1004,27 @@
   "href": "other.html#nex-lsp",
   "title": "Other Commands",
   "section": "nex lsp",
-  "text": "nex lsp\nnex lsp\nStarts the Nex language server, which speaks the Language Server Protocol\non standard input and output. An editor starts it; it is not meant to be\nrun by hand. An editor that speaks LSP gets:\nthe syntax and type errors \nnex\n reports, underlined as you type;\nhovers: types, and the signature and contracts of the feature a name\n  calls;\ngo to definition, into interned files too;\ncompletion: the features of a value after \n.\n, and the names in scope\n  elsewhere;\nformatting, as \nnex format\n does;\nan outline of classes, features and functions.\nSee Editor Support in the project's \nREADME\nfor setting up VS Code, Emacs and other editors.",
+  "text": "nex lsp\nnex lsp\nStarts the Nex language server, which speaks the Language Server Protocol\non standard input and output. An editor starts it; it is not meant to be\nrun by hand. An editor that speaks LSP gets:\nthe syntax and type errors \nnex\n reports, underlined as you type;\nhovers: types, and the signature and contracts of the feature a name\n  calls;\ngo to definition, into interned files too;\ncompletion: the features of a value after \n.\n, and the names in scope\n  elsewhere;\nformatting, as \nnex format\n does;\nan outline of classes, features and functions;\nproofs, and changes to contracts, when asked: see below.",
+  "crumbs": [
+   "Other Commands"
+  ]
+ },
+ {
+  "objectID": "other.html#proofs-in-the-editor",
+  "href": "other.html#proofs-in-the-editor",
+  "title": "Other Commands",
+  "section": "Proofs in the editor",
+  "text": "Proofs in the editor\nThe command \nnex.server.verify\n runs \nnex verify\n on the file\nand shows what is not proved where it is, with the reason. Above each\nroutine, as a code lens, is how it did:\nLine\nMeaning\n✓ 5 proved\nAll of it is proved\n? 2 not proved, 3 proved\nSome is not known to hold. A \ngap\n counts here too\n✗ 1 fails, 4 proved\nA run with the values Z3 found broke it\nWhat fails is a warning, and what is not proved is information, so neither\nis mixed up with the errors that keep a program from running. A call\noutside any routine is reported at its line only.\nThe saved file is verified, in a process of its own, so the editor stays\nquick meanwhile. After an edit, results outside the edited lines stay and\nsay \nbefore the last edits\n, until the file is verified again.\nVS Code has \nNex: Verify File\n for this. In another editor, send\nworkspace/executeCommand\n with the document's uri:\n-- Neovim: verify the current file with <leader>v\nvim.keymap.set(\"n\", \"<leader>v\", function()\n  vim.lsp.get_clients({ name = \"nex\" })[1]:exec_cmd({\n    title = \"Verify\", command = \"nex.server.verify\",\n    arguments = { vim.uri_from_bufnr(0) } })\nend)\nThe answer, when the run is over, has \nstatus\n (as in the\nJSON report\n, or \nunsaved\n, \nno-prover\n,\ncrashed\n or \ncancelled\n), a \nmessage\n, and the counts \nproved\n, \nfailed\n,\nunknown\n and \ngaps\n. A second argument \n{\"quiet\": true}\n keeps the server\nfrom also showing a message when the file could not be verified.",
+  "crumbs": [
+   "Other Commands"
+  ]
+ },
+ {
+  "objectID": "other.html#contract-changes-in-the-editor",
+  "href": "other.html#contract-changes-in-the-editor",
+  "title": "Other Commands",
+  "section": "Contract changes in the editor",
+  "text": "Contract changes in the editor\nThe command \nnex.server.contracts\n shows which changes to a document touch\nwhat callers rely on, as \nnex contracts\n does. Each is shown\nat its line, with the clauses that went and came: a \nlocked\n one as a\nwarning, a \nproposed\n one as information. Which way a rewritten clause\ngoes takes Z3 a moment, and is added when it is known. Above each routine or class\nthat has one, a code lens says what it means for callers. Bodies and other\nfree changes are not shown. It keeps up as you type, before you save.\nIt takes the document's uri and what to compare with:\nSecond argument\nCompared with\n{\"text\": \"...\", \"name\": \"the last commit\"}\nThis text, which goes by that name\n{\"path\": \"/full/path/old.nex\"}\nThat file\n{}\nNAME.nex\n, for \nNAME.candidate.nex\n, which \nnex-repair\n leaves\n{\"off\": true}\nNothing: show no changes any more\nNex knows nothing of git: VS Code's \nNex: Show Contract Changes\n gets the\nlast commit and sends it. The answer has \nstatus\n (\nok\n, \nto-decide\n,\nno-baseline\n, \nnot-open\n, \noff\n or \nerror\n), a \nmessage\n, and the counts\nlocked\n and \nproposed\n.\nSee Editor Support in the project's \nREADME\nfor setting up VS Code, Emacs and other editors.",
   "crumbs": [
    "Other Commands"
   ]

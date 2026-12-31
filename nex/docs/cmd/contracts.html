@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comparing Contracts — Nex Command Reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../site.css">
+<script src="../../site.js"></script>
+<link rel="icon" type="image/svg+xml" href="../../assets/icons/nex.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/icons/nex-32.png">
+<link rel="apple-touch-icon" href="../../assets/icons/nex-180.png">
+</head>
+<body>
+<nav class="nav">
+<div class="wrap">
+<a class="brand" href="../../../nex.html"><img src="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-light="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-dark="../../assets/logo/nex-logo-concept-7-orbit-n-dark.svg" alt="">nex</a>
+<div class="nav-links">
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<a href="../../../nex.html#learn">Learn</a>
+<a href="../../../nex.html#install">Install</a>
+<a class="gh" href="https://github.com/vijaymathew/nex" target="_blank" rel="noopener">GitHub ↗</a>
+</div>
+<button class="toggle" id="theme" aria-label="Toggle dark mode" title="Toggle theme">🌙</button>
+</div>
+</nav>
+<div class="wrap">
+<header class="page-head">
+<span class="eyebrow">// commands</span>
+<h1>Comparing Contracts</h1>
+</header>
+<div class="doc">
+<aside class="side">
+<div class="ref-search">
+<input type="search" id="ref-q" placeholder="Search the commands…" aria-label="Search the commands" autocomplete="off">
+<div class="ref-results" id="ref-results"></div>
+</div>
+<details class="toc" open>
+<summary>Nex Command Reference</summary>
+<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html">Testing Against Contracts</a></li><li><a href="verify.html">Verifying Contracts</a></li><li><a href="contracts.html" class="on">Comparing Contracts</a></li><li><a href="weak.html">Finding Weak Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
+</details>
+<details class="toc" open>
+<summary>On this page</summary>
+<ul>
+<li><a href="#the-levels">The levels</a>
+<ul>
+<li><a href="#what-a-contract-rests-on">What a contract rests on</a></li>
+<li><a href="#a-new-way-to-fail">A new way to fail</a></li>
+<li><a href="#an-argument-that-is-changed">An argument that is changed</a></li>
+</ul></li>
+<li><a href="#directions">Directions</a></li>
+<li><a href="#the-report-as-json">The report as JSON</a></li>
+<li><a href="#exit-status">Exit status</a></li>
+</ul>
+</details>
+</aside>
+<main>
+<div class="prose">
+<pre class="text"><code class="language-text">nex contracts BASELINE CANDIDATE [--json] [--beside FILE]
+</code></pre>
+<p>Shows what a changed Nex file asks of whoever approved it before. It
+compares <code>BASELINE</code>, the file as it was approved, with <code>CANDIDATE</code>, the file
+as it is now, and lists each change that touches what callers rely on. A
+change of a routine's body is only named. For a clause that is rewritten,
+Z3 is asked <a href="#directions">which way it goes</a>. No routine is checked or
+proved: for that there are <a href="check.html"><code>nex check</code></a> and
+<a href="verify.html"><code>nex verify</code></a>.</p>
+<p>It is meant for code someone else wrote, a colleague or an AI assistant. A
+file can be made to pass <code>nex verify</code> by fixing the code or by weakening the
+contract, and this tells the two apart.</p>
+<pre class="text"><code class="language-text">$ nex contracts old/stack.nex stack.nex
+stack.nex: 2 changes to decide
+
+  LOCKED    make (constructor of Stack), line 19
+            + require positive: capacity &gt; 0
+            accepts less: callers must now meet it too
+            a call this no longer allows: make(0)
+
+  PROPOSED  Stack, line 83
+            + invariant counted: items.length = top_index + 1
+            promises more: each routine of the class, and of its heirs, must keep it
+            an object this no longer allows: one where max_size is 1 and top_index is 0 and items.length is 0
+
+  free: the body of clear (Stack)
+</code></pre>
+<p>To compare with a version kept by git:</p>
+<pre class="text"><code class="language-text">git show main:stack.nex &gt; /tmp/stack.nex
+nex contracts /tmp/stack.nex stack.nex
+</code></pre>
+<p>Files that are both copies, kept away from what they intern, need <code>--beside
+FILE</code>: what they intern is then looked for beside <code>FILE</code>.</p>
+<p>A file that <code>BASELINE</code> interns is looked for beside it, and then beside
+<code>CANDIDATE</code>, so the copy can be anywhere.</p>
+<section class="level2" id="the-levels"><h2 class="anchored" data-anchor-id="the-levels">The levels</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Level</th>
+<th>What is in it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>locked</strong></td>
+<td>the <code>require</code> and <code>ensure</code> of a public routine; its signature; that it is there and public; public fields; what a class inherits; a <code>declare type</code>; an <code>intern</code> or <code>import</code> that is gone; the top-level statements; and what a locked contract rests on</td>
+</tr>
+<tr class="even">
+<td><strong>proposed</strong></td>
+<td>a class invariant, and what it rests on; a private routine's contract; a lemma's statement; an <code>assert</code> that is gone; a public routine, field or class that is new; a new <code>intern</code> or <code>import</code>; a new way to fail; an argument that a routine did not change before</td>
+</tr>
+<tr class="odd">
+<td><strong>free</strong></td>
+<td>bodies; the invariants and variants of loops; ghost code; new <code>assert</code>s and lemmas; private routines and fields that no contract reads; the names of parameters and labels; the order of clauses</td>
+</tr>
+</tbody>
+</table>
+<p>A locked change is one to refuse unless you meant it. A proposed one is
+often part of a good repair, such as an invariant that was missing, and
+needs a look.</p>
+<section class="level3" id="what-a-contract-rests-on"><h3 class="anchored" data-anchor-id="what-a-contract-rests-on">What a contract rests on</h3>
+<p>A contract can keep its text and change its meaning:</p>
+<pre class="nex"><code class="language-nex">function max_of(a, b: Integer): Integer
+do
+  result := a
+end
+
+function biggest(a, b: Integer): Integer
+do
+  result := a
+ensure
+  is_max: result = max_of(a, b)
+end
+</code></pre>
+<p>So the body of <code>max_of</code> is locked, since the contract of <code>biggest</code> reads it,
+and so is that of any function <code>max_of</code> calls. A constant, a field and the
+condition of a <code>declare type</code> are followed in the same way. So is something
+new that takes a name a contract reads.</p>
+<p>Names are followed by name only: a contract that reads <code>b.size</code> rests on
+every <code>size</code> in the file. This can lock more than it needs to. A loop's
+invariant and ghost code give a function no other meaning, so changing them
+is free there too.</p>
+</section><section class="level3" id="a-new-way-to-fail"><h3 class="anchored" data-anchor-id="a-new-way-to-fail">A new way to fail</h3>
+<p>A contract says nothing of what a routine does instead of returning. Each of
+these is proposed when the baseline did not have it:</p>
+<ul>
+<li>a <code>raise</code>, or one that is there under another condition of an <code>if</code>;</li>
+<li>a <code>rescue</code>;</li>
+<li>a way to reach outside the program: files, the network, the clock, tasks
+  or Java, as <a href="check.html"><code>nex check</code></a> decides it.</li>
+</ul>
+<p>A loop that no longer ends is not found here. <code>nex verify</code> reports it as a
+<a href="verify.html#gaps">gap</a>.</p>
+</section><section class="level3" id="an-argument-that-is-changed"><h3 class="anchored" data-anchor-id="an-argument-that-is-changed">An argument that is changed</h3>
+<p>This meets its contract, and <code>nex verify</code> proves it:</p>
+<pre class="nex"><code class="language-nex">function without_zeros(xs: Array[Integer]): Array[Integer]
+do
+  result := xs
+  from
+    let i := 0
+  until
+    i = result.length
+  do
+    if result.get(i) = 0 then
+      result.remove(i)
+    else
+      i := i + 1
+    end
+  end
+ensure
+  no_zeros: across result as x all x /= 0 end
+end
+</code></pre>
+<p>But <code>result</code> is the caller's own array, which has lost its zeros. No contract
+has to say so. So when a routine changes something it was given, and did not
+in the baseline, that is proposed:</p>
+<pre class="text"><code class="language-text">  PROPOSED  without_zeros, line 10
+            + it changes `xs`, by `result.remove(i)`
+            it may now change what its caller passed in
+</code></pre>
+<p>For a routine that is meant to, such as a <code>sort</code> in place, approve it.</p>
+<p>This is read off the code, without types. A variable is followed to what it
+names, so is what is reached through an argument, as <code>box.items</code> or an
+element of an array, and so is a call to another routine: by name, where
+the type is not plain, which can report too much. It does not see a change
+made later through an object that keeps what it was given, by a function
+value, or by Java code.</p>
+</section></section><section class="level2" id="directions"><h2 class="anchored" data-anchor-id="directions">Directions</h2>
+<p>A change of a contract says who is worse off:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Direction</th>
+<th>When</th>
+<th>Who is affected</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>accepts-less</code></td>
+<td>the new <code>require</code> implies the old</td>
+<td>callers, who must now meet it</td>
+</tr>
+<tr class="even">
+<td><code>accepts-more</code></td>
+<td>the old <code>require</code> implies the new</td>
+<td>the body, which must handle more</td>
+</tr>
+<tr class="odd">
+<td><code>accepts-other</code></td>
+<td>neither does</td>
+<td>callers: some calls are lost</td>
+</tr>
+<tr class="even">
+<td><code>promises-more</code></td>
+<td>the new <code>ensure</code> implies the old</td>
+<td>heirs, which must keep it</td>
+</tr>
+<tr class="odd">
+<td><code>promises-less</code></td>
+<td>the old <code>ensure</code> implies the new</td>
+<td>callers, who may rely on what is gone</td>
+</tr>
+<tr class="even">
+<td><code>promises-other</code></td>
+<td>neither does</td>
+<td>callers, the same</td>
+</tr>
+<tr class="odd">
+<td><code>invariant-more</code>, <code>invariant-less</code>, <code>invariant-other</code></td>
+<td>the same, of a class invariant</td>
+<td>the class and its heirs; its callers</td>
+</tr>
+<tr class="even">
+<td><code>same</code></td>
+<td>each implies the other, as <code>100 &gt; b</code> and <code>b &lt; 100</code></td>
+<td>nobody: it is written another way</td>
+</tr>
+<tr class="odd">
+<td><code>not-known</code></td>
+<td>it could not be told</td>
+<td>read it as if callers are</td>
+</tr>
+</tbody>
+</table>
+<p>All the clauses of a <code>require</code>, <code>ensure</code> or invariant count together. Two
+<code>ensure</code>s are compared for calls that meet the <code>require</code>, where that has
+not changed.</p>
+<p>Clauses that are only added, or only taken away, show it themselves. For
+others Z3 is asked, and where it finds values that show the difference, they
+are given as an example:</p>
+<pre class="text"><code class="language-text">  LOCKED    f, line 3
+            - require low: a &lt; 100
+            + require low: a &lt; 10
+            accepts less: callers must now meet it too
+            a call this no longer allows: f(10, 0)
+</code></pre>
+<p>An argument no clause reads, and that has no simple value, is shown as
+<code>...</code>. An object the example is of is told by its fields, as in <code>push(0)
+where max is 1 and size is 0</code>: it may be one the class never makes.</p>
+<p>The direction changes what is said, and not what is asked: a locked clause
+that only says the same in other words is still locked.</p>
+<p>It is <code>not-known</code>:</p>
+<ul>
+<li>without Z3 (<code>nex install z3</code>), or when the candidate does not type-check;</li>
+<li>when what a clause reads is itself changed, as the body of a function it
+  calls, or when the two files intern or import different files;</li>
+<li>when a clause reads what <code>nex verify</code> does not follow, as the elements of
+  an array of objects;</li>
+<li>for a <code>require</code> of a routine that redefines an inherited one.</li>
+</ul>
+<p>To find an example, the clauses are run, and the functions they call. No
+other routine is.</p>
+</section><section class="level2" id="the-report-as-json"><h2 class="anchored" data-anchor-id="the-report-as-json">The report as JSON</h2>
+<p><code>--json</code> writes one JSON object, and nothing else, to stdout: <code>format</code>
+(<code>"nex-contracts"</code>), <code>version</code>, <code>baseline</code>, <code>candidate</code>, <code>status</code> (<code>"ok"</code>,
+<code>"to-decide"</code> or <code>"error"</code>) and <code>changes</code>. With <code>"error"</code> there is <code>errors</code>
+in place of <code>changes</code>, a list of objects with a <code>message</code>. A change has:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>level</code></td>
+<td><code>"locked"</code>, <code>"proposed"</code> or <code>"free"</code></td>
+</tr>
+<tr class="even">
+<td><code>change</code></td>
+<td>what changed: <code>require</code>, <code>ensure</code>, <code>signature</code>, <code>body</code>, <code>invariant</code>, <code>class</code>, <code>field</code>, <code>type</code>, <code>assert</code>, <code>raise</code>, <code>rescue</code>, <code>effect</code>, <code>argument</code>, <code>new</code>, <code>gone</code>, <code>private</code>, <code>public</code>, <code>intern</code>, <code>import</code> or <code>statements</code></td>
+</tr>
+<tr class="odd">
+<td><code>unit</code></td>
+<td>the routine, field, class or type, as <code>nex verify --json</code> names it, or <code>null</code> for the file</td>
+</tr>
+<tr class="even">
+<td><code>title</code>, <code>text</code></td>
+<td>what the text report says of it</td>
+</tr>
+<tr class="odd">
+<td><code>line</code></td>
+<td>the line in the candidate, or, when <code>gone</code> is true, in the baseline</td>
+</tr>
+<tr class="even">
+<td><code>removed</code>, <code>added</code></td>
+<td>the clauses or declarations, as text</td>
+</tr>
+<tr class="odd">
+<td><code>direction</code></td>
+<td>one of those above, or <code>null</code></td>
+</tr>
+<tr class="even">
+<td><code>example</code></td>
+<td>the example, as text, or <code>null</code></td>
+</tr>
+</tbody>
+</table>
+</section><section class="level2" id="exit-status"><h2 class="anchored" data-anchor-id="exit-status">Exit status</h2>
+<ul>
+<li>0: nothing is locked or proposed.</li>
+<li>1: something is.</li>
+<li>2: the files could not be compared: one is not there or has a syntax
+  error, a file one of them interns is not found, or the options are wrong.</li>
+</ul></section>
+</div>
+<div class="next-cards"><a class="next-card" href="verify.html"><small>← previous</small><b>Verifying Contracts</b></a><a class="next-card" href="weak.html"><small>next →</small><b>Finding Weak Contracts</b></a></div>
+</main>
+</div>
+</div>
+<footer>
+<div class="wrap">
+<span class="mono">nex</span>
+<a href="https://github.com/vijaymathew/nex">GitHub</a>
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<span class="r">by <a href="../../../index.html">Vijay Mathew</a></span>
+</div>
+</footer>
+<script src="ref.js"></script>
+</body>
+</html>

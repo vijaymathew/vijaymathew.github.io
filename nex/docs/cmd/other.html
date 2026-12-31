@@ -40,12 +40,16 @@
 </div>
 <details class="toc" open>
 <summary>Nex Command Reference</summary>
-<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html">Testing Against Contracts</a></li><li><a href="verify.html">Verifying Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html" class="on">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
+<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html">Testing Against Contracts</a></li><li><a href="verify.html">Verifying Contracts</a></li><li><a href="contracts.html">Comparing Contracts</a></li><li><a href="weak.html">Finding Weak Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html" class="on">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
 </details>
 <details class="toc" open>
 <summary>On this page</summary>
 <ul>
-<li><a href="#nex-lsp"><code>nex lsp</code></a></li>
+<li><a href="#nex-lsp"><code>nex lsp</code></a>
+<ul>
+<li><a href="#proofs-in-the-editor">Proofs in the editor</a></li>
+<li><a href="#contract-changes-in-the-editor">Contract changes in the editor</a></li>
+</ul></li>
 <li><a href="#nex-help"><code>nex help</code></a></li>
 <li><a href="#nex-version"><code>nex version</code></a></li>
 <li><a href="#unknown-commands">Unknown commands</a></li>
@@ -68,11 +72,97 @@ run by hand. An editor that speaks LSP gets:</p>
 <li>completion: the features of a value after <code>.</code>, and the names in scope
   elsewhere;</li>
 <li>formatting, as <a href="format.html"><code>nex format</code></a> does;</li>
-<li>an outline of classes, features and functions.</li>
+<li>an outline of classes, features and functions;</li>
+<li>proofs, and changes to contracts, when asked: see below.</li>
 </ul>
+<section class="level3" id="proofs-in-the-editor"><h3 class="anchored" data-anchor-id="proofs-in-the-editor">Proofs in the editor</h3>
+<p>The command <code>nex.server.verify</code> runs <a href="verify.html"><code>nex verify</code></a> on the file
+and shows what is not proved where it is, with the reason. Above each
+routine, as a code lens, is how it did:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Line</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>✓ 5 proved</code></td>
+<td>All of it is proved</td>
+</tr>
+<tr class="even">
+<td><code>? 2 not proved, 3 proved</code></td>
+<td>Some is not known to hold. A <a href="verify.html#gaps">gap</a> counts here too</td>
+</tr>
+<tr class="odd">
+<td><code>✗ 1 fails, 4 proved</code></td>
+<td>A run with the values Z3 found broke it</td>
+</tr>
+</tbody>
+</table>
+<p>What fails is a warning, and what is not proved is information, so neither
+is mixed up with the errors that keep a program from running. A call
+outside any routine is reported at its line only.</p>
+<p>The saved file is verified, in a process of its own, so the editor stays
+quick meanwhile. After an edit, results outside the edited lines stay and
+say <code>before the last edits</code>, until the file is verified again.</p>
+<p>VS Code has <em>Nex: Verify File</em> for this. In another editor, send
+<code>workspace/executeCommand</code> with the document's uri:</p>
+<pre class="lua"><code class="language-lua">-- Neovim: verify the current file with &lt;leader&gt;v
+vim.keymap.set("n", "&lt;leader&gt;v", function()
+  vim.lsp.get_clients({ name = "nex" })[1]:exec_cmd({
+    title = "Verify", command = "nex.server.verify",
+    arguments = { vim.uri_from_bufnr(0) } })
+end)
+</code></pre>
+<p>The answer, when the run is over, has <code>status</code> (as in the
+<a href="verify.html#the-report-as-json">JSON report</a>, or <code>unsaved</code>, <code>no-prover</code>,
+<code>crashed</code> or <code>cancelled</code>), a <code>message</code>, and the counts <code>proved</code>, <code>failed</code>,
+<code>unknown</code> and <code>gaps</code>. A second argument <code>{"quiet": true}</code> keeps the server
+from also showing a message when the file could not be verified.</p>
+</section><section class="level3" id="contract-changes-in-the-editor"><h3 class="anchored" data-anchor-id="contract-changes-in-the-editor">Contract changes in the editor</h3>
+<p>The command <code>nex.server.contracts</code> shows which changes to a document touch
+what callers rely on, as <a href="contracts.html"><code>nex contracts</code></a> does. Each is shown
+at its line, with the clauses that went and came: a <strong>locked</strong> one as a
+warning, a <strong>proposed</strong> one as information. Which way a rewritten clause
+goes takes Z3 a moment, and is added when it is known. Above each routine or class
+that has one, a code lens says what it means for callers. Bodies and other
+free changes are not shown. It keeps up as you type, before you save.</p>
+<p>It takes the document's uri and what to compare with:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Second argument</th>
+<th>Compared with</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>{"text": "...", "name": "the last commit"}</code></td>
+<td>This text, which goes by that name</td>
+</tr>
+<tr class="even">
+<td><code>{"path": "/full/path/old.nex"}</code></td>
+<td>That file</td>
+</tr>
+<tr class="odd">
+<td><code>{}</code></td>
+<td><code>NAME.nex</code>, for <code>NAME.candidate.nex</code>, which <a href="https://github.com/vijaymathew/nex/blob/main/tools/nex-repair/README.md"><code>nex-repair</code></a> leaves</td>
+</tr>
+<tr class="even">
+<td><code>{"off": true}</code></td>
+<td>Nothing: show no changes any more</td>
+</tr>
+</tbody>
+</table>
+<p>Nex knows nothing of git: VS Code's <em>Nex: Show Contract Changes</em> gets the
+last commit and sends it. The answer has <code>status</code> (<code>ok</code>, <code>to-decide</code>,
+<code>no-baseline</code>, <code>not-open</code>, <code>off</code> or <code>error</code>), a <code>message</code>, and the counts
+<code>locked</code> and <code>proposed</code>.</p>
 <p>See Editor Support in the project's <a href="https://github.com/vijaymathew/nex/blob/main/README.md#editor-support">README</a>
 for setting up VS Code, Emacs and other editors.</p>
-</section><section class="level2" id="nex-help"><h2 class="anchored" data-anchor-id="nex-help"><code>nex help</code></h2>
+</section></section><section class="level2" id="nex-help"><h2 class="anchored" data-anchor-id="nex-help"><code>nex help</code></h2>
 <pre class="text"><code class="language-text">nex help
 nex --help
 nex -h

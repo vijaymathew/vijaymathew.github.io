@@ -40,7 +40,7 @@
 </div>
 <details class="toc" open>
 <summary>Nex Command Reference</summary>
-<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html">Testing Against Contracts</a></li><li><a href="verify.html" class="on">Verifying Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
+<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html">Testing Against Contracts</a></li><li><a href="verify.html" class="on">Verifying Contracts</a></li><li><a href="contracts.html">Comparing Contracts</a></li><li><a href="weak.html">Finding Weak Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
 </details>
 <details class="toc" open>
 <summary>On this page</summary>
@@ -91,6 +91,8 @@
 <li><a href="#redefined-methods">Redefined methods</a></li>
 </ul></li>
 <li><a href="#what-is-not-verified">What is not verified</a></li>
+<li><a href="#gaps">Gaps</a></li>
+<li><a href="#the-report-as-json">The report as JSON</a></li>
 <li><a href="#options">Options</a></li>
 <li><a href="#exit-status">Exit status</a></li>
 </ul>
@@ -458,9 +460,14 @@ gcd.nex: 1 routine, 3 obligations
 </ol>
 <p>Keep an eye on the contract while this goes on. An assistant can make a
 report clean by weakening the <code>ensure</code> or by asking for more in the
-<code>require</code>, so a change to either is yours to approve.</p>
-<p><code>--strict</code> counts what is unknown as well as what failed, which makes the
-command fit for a build script. For what stays unknown, use <a href="check.html"><code>nex
+<code>require</code>, so a change to either is yours to approve. <a href="contracts.html"><code>nex
+contracts</code></a> shows each one.
+<a href="https://github.com/vijaymathew/nex/blob/main/tools/nex-repair/README.md"><code>nex-repair</code></a> does all of this with
+a model, and asks you about each such change.</p>
+<p><code>--strict</code> counts what is unknown as well as what failed, and any
+<a href="#gaps">gap</a> in a proof, which makes the command fit for a build script. A
+program that gives the report to the assistant can read it as data, with
+<a href="#the-report-as-json"><code>--json</code></a>. For what stays unknown, use <a href="check.html"><code>nex
 check</code></a> and tests.</p>
 </section></section><section class="level2" id="what-it-proves"><h2 class="anchored" data-anchor-id="what-it-proves">What it proves</h2>
 <p>Each call of a routine with a <code>require</code> is checked against it. A call is:</p>
@@ -1764,13 +1771,222 @@ holds.</p>
 <li>Calls through <code>super</code>, and calls of a function held in a variable.</li>
 <li>Routines that take or return something <code>nex verify</code> does not follow yet,
   such as an array of arrays, and routines with a <code>rescue</code>. Calls inside
-  them are still checked. A loop without an invariant is checked, but
-  little is known after it.</li>
+  them are still checked, and the report names each such routine. A loop
+  without an invariant is checked, but little is known after it.</li>
 <li>Any routine's body, when there is no Z3.</li>
 </ul>
 <p>A call of a free function or a constructor that the compiler can already
 show always fails is a type error, so <code>FILE</code> does not type-check and is
 not verified.</p>
+</section><section class="level2" id="gaps"><h2 class="anchored" data-anchor-id="gaps">Gaps</h2>
+<p>Every obligation of a routine can be proved and the routine still not do
+what it seems to. The report says so in a note on the routine, and
+<code>--strict</code> counts each such <em>gap</em> as it counts an obligation not proved:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Gap</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>never-ends</code></td>
+<td>no call of it gets to the end of its body, so its postcondition is proved of nothing</td>
+</tr>
+<tr class="even">
+<td><code>never-called</code></td>
+<td>what holds where it starts, its precondition first of all, can never hold, so no call of it is allowed</td>
+</tr>
+<tr class="odd">
+<td><code>no-variant</code></td>
+<td>nothing shows that a loop ends</td>
+</tr>
+<tr class="even">
+<td><code>not-followed</code></td>
+<td>a statement is not checked, such as a block with a <code>rescue</code></td>
+</tr>
+<tr class="odd">
+<td><code>not-checked</code></td>
+<td>nothing in the routine is checked: it has a <code>rescue</code>, or a parameter of a type <code>nex verify</code> does not follow</td>
+</tr>
+<tr class="even">
+<td><code>unchecked-clause</code></td>
+<td>a clause of a routine it calls was not checked before the call</td>
+</tr>
+<tr class="odd">
+<td><code>unproved-lemma</code></td>
+<td>it is, or assumes, a lemma that is not proved</td>
+</tr>
+<tr class="even">
+<td><code>unproved-ghost</code></td>
+<td>it relies on ghost code that is not proved</td>
+</tr>
+</tbody>
+</table>
+<p>This one never returns, and so never breaks its promise. Each
+obligation is proved, and <code>--strict</code> fails it all the same:</p>
+<pre class="nex"><code class="language-nex">function biggest(a, b: Integer): Integer
+do
+  from
+    let i := 0
+  invariant
+    still: i = 0
+  until
+    i &gt; 0
+  do
+    i := 0
+  end
+  result := a
+ensure
+  at_least_b: result &gt;= b
+end
+</code></pre>
+<pre class="text"><code class="language-text">  biggest, line 1
+    no call of it gets to the end of its body, so its postcondition is proved of nothing
+    line 3: this loop has no variant, so nothing shows it ends
+</code></pre>
+<p>A body that is only <code>raise "todo"</code> is reported the same way. <code>never-ends</code> and
+<code>never-called</code> are given only where Z3 shows them, so a routine without
+them may still raise for most of what it is given: <a href="check.html"><code>nex check</code></a>
+finds that. A routine that is meant never to return, such as one that
+always raises an error, has the gap too.</p>
+<p>A loop with no invariant has a note too, but is no gap: less is known after
+it, and what is proved is still proved.</p>
+<p>Without Z3 no routine is checked at all. <code>--strict</code> then fails for a file
+with routines, unless <code>--no-z3</code> asked for that: it speaks only for the
+calls.</p>
+</section><section class="level2" id="the-report-as-json"><h2 class="anchored" data-anchor-id="the-report-as-json">The report as JSON</h2>
+<p><code>--json</code> writes the report as one JSON object, for a program to read.
+Nothing else goes to stdout. It has the proved calls and obligations too,
+so <code>--all</code> changes nothing. A file with a syntax or type error, or that
+does not exist, gives an object too, with exit status 2.</p>
+<p>For <code>use(x)</code> with the body <code>result := 10 / x</code>:</p>
+<pre class="json"><code class="language-json">{
+  "format": "nex-verify",
+  "version": 1,
+  "nex": "0.8.7",
+  "file": "use.nex",
+  "status": "failed",
+  "prover": {"name": "z3", "state": "used", "version": "5.5.0"},
+  "summary": {
+    "calls": {"proved": 0, "failed": 0, "unknown": 0},
+    "obligations": {"proved": 0, "failed": 1, "unknown": 0},
+    "gaps": 0
+  },
+  "calls": [],
+  "routines": [
+    {
+      "id": "use",
+      "kind": "function",
+      "class": null,
+      "name": "use",
+      "line": 1,
+      "status": "failed",
+      "obligations": [
+        {
+          "id": "use/division:10 / x",
+          "kind": "division",
+          "result": "failed",
+          "line": 3,
+          "column": 13,
+          "label": null,
+          "text": "`10 / x` divides by a number other than 0, and is not MIN / -1",
+          "source": "10 / x",
+          "reason": {
+            "why": "counterexample",
+            "text": "use(0) breaks it",
+            "model": {"x": 0},
+            "run": {"result": "failed", "text": "use(0)"},
+            "depends_on": []
+          }
+        }
+      ],
+      "gaps": [],
+      "assumes": []
+    }
+  ]
+}
+</code></pre>
+<ul>
+<li><strong><code>status</code></strong> is the worst result in the file, <code>proved</code>, <code>unknown</code> or
+  <code>failed</code>, or <code>error</code>, when there is <code>errors</code> in place of the rest: a list
+  of <code>line</code>, <code>column</code> and <code>message</code>. A gap makes it at best <code>unknown</code>, and
+  so does having no Z3 for a file with routines.</li>
+<li><strong><code>prover</code></strong> says whether Z3 was <code>used</code>, <code>off</code> (<code>--no-z3</code>), <code>missing</code>, or
+  <code>failed</code> to run.</li>
+<li><strong><code>routines</code></strong> has each routine with something to check. An obligation's
+  <code>label</code> is its clause's, <code>from</code> the class it is inherited from, and
+  <code>ghost</code> is <code>true</code> for ghost code. <code>gaps</code> are those <a href="#gaps">above</a>, each
+  with a <code>kind</code>, <code>line</code> and <code>text</code>. <code>assumes</code> is what the proof rests on
+  that is no defect: the <code>invariants</code> of an object passed in, a function
+  used as a <code>definition</code>, a <code>lemma</code>.</li>
+<li><strong><code>calls</code></strong> has each call with a precondition: its <code>caller</code>, a routine's
+  id or <code>null</code> at the top level, its <code>callee</code>, <code>text</code> and <code>result</code>, whether
+  it is ever <code>reached</code>, and its <code>clauses</code>, each with a <code>result</code> and
+  <code>reason</code>.</li>
+</ul>
+<p>An <strong>id</strong> has no line number in it, so it stays the same while other code
+is edited, and two reports can be compared: what is fixed, what is new. It
+is the routine, the kind, and the clause's label or else the source, with
+<code>#2</code>, <code>#3</code> added when that is not enough. A call's is the caller, <code>/call:</code>
+and its text.</p>
+<p>A <strong><code>reason</code></strong> is there for what is not proved. <code>text</code> is what the text
+report says, and <code>why</code> is one of:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th><code>why</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>counterexample</code></td>
+<td>Z3 found values that break it: <code>model</code></td>
+</tr>
+<tr class="even">
+<td><code>undecided</code></td>
+<td>neither what is known here nor Z3 decides it</td>
+</tr>
+<tr class="odd">
+<td><code>crashed</code></td>
+<td>Z3 crashed on it, twice</td>
+</tr>
+<tr class="even">
+<td><code>not-followed</code></td>
+<td>it uses something <code>nex verify</code> does not follow: <code>part</code></td>
+</tr>
+<tr class="odd">
+<td><code>not-shown</code></td>
+<td>nothing here shows that <code>condition</code> holds</td>
+</tr>
+<tr class="even">
+<td><code>changed</code></td>
+<td>it was checked, but <code>line</code> may have changed it since</td>
+</tr>
+<tr class="odd">
+<td><code>not-kept</code></td>
+<td>a condition that would prove it cannot be relied on</td>
+</tr>
+<tr class="even">
+<td><code>never-holds</code></td>
+<td>it is false for every value the arguments may have</td>
+</tr>
+</tbody>
+</table>
+<p><code>model</code> gives the values by name. A number that many JSON readers would
+change, such as an Integer beyond 9007199254740991, is a string. <code>same</code>
+lists names that are one array or object, and <code>loop</code> the values of a loop's
+variables, <code>at</code> a <code>pass</code> or <code>after</code> it. <code>run</code> says what running the routine
+with them did: <code>failed</code>, <code>ok</code>, <code>other</code>, <code>invalid</code>, <code>hang</code> or <code>skipped</code>; it
+is <code>null</code> when there was no run. Only a <code>failed</code> run, or <code>never-holds</code>,
+makes a result <code>failed</code>: any other counterexample may be one no call
+reaches. <code>depends_on</code> lists values nothing is known of, each with the
+<code>line</code> it comes from, which is often the line to change.</p>
+<p><code>version</code> goes up when a field is removed or renamed, or changes its
+meaning. New fields, kinds and values of <code>why</code> do not raise it, so a
+program must accept ones it does not know.</p>
 </section><section class="level2" id="options"><h2 class="anchored" data-anchor-id="options">Options</h2>
 <table class="caption-top table">
 <thead>
@@ -1786,17 +2002,21 @@ not verified.</p>
 </tr>
 <tr class="even">
 <td><code>--strict</code></td>
-<td>Exit with status 1 when a call or an obligation of a routine is not proved</td>
+<td>Exit with status 1 when a call or an obligation of a routine is not proved, or a proof has a <a href="#gaps">gap</a>, or Z3 was not found or could not be run</td>
 </tr>
 <tr class="odd">
+<td><code>--json</code></td>
+<td>Write the <a href="#the-report-as-json">report as JSON</a></td>
+</tr>
+<tr class="even">
 <td><code>--no-z3</code></td>
 <td>Do not use Z3, and do not download it</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>--install-z3</code></td>
 <td>Only download Z3 into <code>~/.nex/z3</code>, then stop (the installers run this)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>--help</code></td>
 <td>Show the options</td>
 </tr>
@@ -1807,11 +2027,13 @@ not verified.</p>
 <ul>
 <li>0: no call or obligation failed. Unknown ones do not count, unless
   <code>--strict</code> is given.</li>
-<li>1: a call or an obligation failed, or, with <code>--strict</code>, one is unknown.</li>
-<li>2: <code>FILE</code> could not be verified: a syntax or type error.</li>
+<li>1: a call or an obligation failed, or, with <code>--strict</code>, one is unknown,
+  a proof has a gap, or no routine was checked since there is no Z3.</li>
+<li>2: <code>FILE</code> could not be verified: a syntax or type error, or, with
+  <code>--json</code>, no such file or a mistake in the options.</li>
 </ul></section>
 </div>
-<div class="next-cards"><a class="next-card" href="check.html"><small>← previous</small><b>Testing Against Contracts</b></a><a class="next-card" href="format.html"><small>next →</small><b>Formatting</b></a></div>
+<div class="next-cards"><a class="next-card" href="check.html"><small>← previous</small><b>Testing Against Contracts</b></a><a class="next-card" href="contracts.html"><small>next →</small><b>Comparing Contracts</b></a></div>
 </main>
 </div>
 </div>

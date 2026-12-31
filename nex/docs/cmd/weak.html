@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finding Weak Contracts — Nex Command Reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../site.css">
+<script src="../../site.js"></script>
+<link rel="icon" type="image/svg+xml" href="../../assets/icons/nex.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/icons/nex-32.png">
+<link rel="apple-touch-icon" href="../../assets/icons/nex-180.png">
+</head>
+<body>
+<nav class="nav">
+<div class="wrap">
+<a class="brand" href="../../../nex.html"><img src="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-light="../../assets/logo/nex-logo-concept-7-orbit-n-light.svg" data-dark="../../assets/logo/nex-logo-concept-7-orbit-n-dark.svg" alt="">nex</a>
+<div class="nav-links">
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<a href="../../../nex.html#learn">Learn</a>
+<a href="../../../nex.html#install">Install</a>
+<a class="gh" href="https://github.com/vijaymathew/nex" target="_blank" rel="noopener">GitHub ↗</a>
+</div>
+<button class="toggle" id="theme" aria-label="Toggle dark mode" title="Toggle theme">🌙</button>
+</div>
+</nav>
+<div class="wrap">
+<header class="page-head">
+<span class="eyebrow">// commands</span>
+<h1>Finding Weak Contracts</h1>
+</header>
+<div class="doc">
+<aside class="side">
+<div class="ref-search">
+<input type="search" id="ref-q" placeholder="Search the commands…" aria-label="Search the commands" autocomplete="off">
+<div class="ref-results" id="ref-results"></div>
+</div>
+<details class="toc" open>
+<summary>Nex Command Reference</summary>
+<ul><li><a href="index.html">Contents</a></li><li><a href="run.html">Running a Program</a></li><li><a href="repl.html">The REPL</a></li><li><a href="compile.html">Compiling</a></li><li><a href="check.html">Testing Against Contracts</a></li><li><a href="verify.html">Verifying Contracts</a></li><li><a href="contracts.html">Comparing Contracts</a></li><li><a href="weak.html" class="on">Finding Weak Contracts</a></li><li><a href="format.html">Formatting</a></li><li><a href="doc.html">Generating Documentation</a></li><li><a href="eval.html">Evaluating a Snippet</a></li><li><a href="other.html">Other Commands</a></li><li><a href="environment.html">The Launcher and its Environment</a></li></ul>
+</details>
+<details class="toc" open>
+<summary>On this page</summary>
+<ul>
+<li><a href="#what-is-changed">What is changed</a></li>
+<li><a href="#what-is-not-tested">What is not tested</a></li>
+<li><a href="#options">Options</a></li>
+<li><a href="#exit-status">Exit status</a></li>
+<li><a href="#the-json-report">The JSON report</a></li>
+</ul>
+</details>
+</aside>
+<main>
+<div class="prose">
+<pre class="text"><code class="language-text">nex weak FILE [options]
+</code></pre>
+<p>Looks for contracts that say too little. A proof is only as good as the
+contract: if it leaves something out, a wrong body is proved too, and
+<a href="verify.html"><code>nex verify</code></a> cannot tell.</p>
+<p><code>nex weak</code> takes each routine that <code>nex verify</code> proves and changes its body
+in small ways. When a changed body is proved as well, and does something
+else when it is run, it is shown, with a call that tells the two apart:</p>
+<pre class="text"><code class="language-text">$ nex weak biggest.nex
+biggest.nex: 1 contract tested, 1 met by a body that does something else
+
+  biggest, line 1
+    its whole body can be `result := 9223372036854775807`
+      biggest(0, 0) returns 9223372036854775807, and yours returns 0
+
+Each of these is proved too. Either the difference does not matter, or the
+contract lacks a clause that says so.
+</code></pre>
+<p>Here <code>biggest(a, b)</code> promises only <code>result &gt;= a and result &gt;= b</code>. With
+<code>one_of_them: result = a or result = b</code> added to its <code>ensure</code>, no other body
+is found.</p>
+<p>Only you can say whether a clause is missing. A contract may leave something
+open on purpose, such as which of two equal elements is found.</p>
+<section class="level2" id="what-is-changed"><h2 class="anchored" data-anchor-id="what-is-changed">What is changed</h2>
+<ul>
+<li>The whole body: left empty, or replaced by <code>result :=</code> a parameter or a
+  simple value.</li>
+<li>One statement: left out, or with another value of the same type,
+  also as an element of an array written out, <code>[a, b]</code>.</li>
+<li>One condition: always true, always false, or with another comparison.</li>
+<li>One operator or number: <code>+</code> for <code>-</code>, <code>and</code> for <code>or</code>, <code>1</code> for <code>0</code>.</li>
+</ul>
+<p>A loop's invariant and variant, an <code>assert</code> and ghost code are left as they
+are. At most three changed bodies are shown for a routine.</p>
+<p>To compare two bodies, both are run with calls made as
+<a href="check.html"><code>nex check</code></a> makes them. What is compared is the result, each
+array, set or map passed in, and for an object its public fields and what
+its public queries return.</p>
+</section><section class="level2" id="what-is-not-tested"><h2 class="anchored" data-anchor-id="what-is-not-tested">What is not tested</h2>
+<p>The report names these:</p>
+<ul>
+<li>a routine with no <code>ensure</code>, since it promises nothing</li>
+<li>a routine that <code>nex verify</code> does not prove, or proves with a
+  <a href="verify.html#gaps">gap</a></li>
+<li>a private routine, or one no call could be made of, such as one that may
+  use files, the network, the clock, threads or Java</li>
+<li>a function that a contract calls: what its body does is part of what that
+  contract says</li>
+</ul>
+<p><a href="https://github.com/vijaymathew/nex/blob/main/tools/nex-repair/README.md"><code>nex-repair</code></a> runs this on the routines
+it touched, and asks about what is found.</p>
+<p><strong>Finding nothing does not show that a contract is strong.</strong> Only small
+changes are tried, one at a time, and a loop's invariant must hold for the
+changed body too. So a body written in quite another way is not found.</p>
+</section><section class="level2" id="options"><h2 class="anchored" data-anchor-id="options">Options</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--routine NAME</code></td>
+<td>Test only this routine, as <code>name</code> or <code>Class.name</code>; give it again for each other one</td>
+</tr>
+<tr class="even">
+<td><code>--seconds N</code></td>
+<td>Time limit for the whole run (default 60)</td>
+</tr>
+<tr class="odd">
+<td><code>--seed N</code></td>
+<td>Seed for the calls that are made (default 1)</td>
+</tr>
+<tr class="even">
+<td><code>--json</code></td>
+<td>Write the report as JSON</td>
+</tr>
+</tbody>
+</table>
+<p>It needs Z3, as <code>nex verify</code> does.</p>
+</section><section class="level2" id="exit-status"><h2 class="anchored" data-anchor-id="exit-status">Exit status</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>No contract was found that another body meets</td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td>One was</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>The file could not be tested: a wrong option, a syntax or type error, or no Z3</td>
+</tr>
+</tbody>
+</table>
+</section><section class="level2" id="the-json-report"><h2 class="anchored" data-anchor-id="the-json-report">The JSON report</h2>
+<pre class="json"><code class="language-json">{
+  "format": "nex-weak",
+  "version": 1,
+  "file": "biggest.nex",
+  "status": "weak",
+  "routines": [
+    {
+      "id": "biggest",
+      "line": 1,
+      "state": "weak",
+      "tried": 18,
+      "bodies": [
+        {
+          "line": null,
+          "whole": true,
+          "was": null,
+          "now": "result := 9223372036854775807",
+          "text": "its whole body can be `result := 9223372036854775807`",
+          "example": {
+            "before": [],
+            "call": "biggest(0, 0)",
+            "what": "result",
+            "changed": "9223372036854775807",
+            "own": "0",
+            "text": "biggest(0, 0) returns 9223372036854775807, and yours returns 0"
+          }
+        }
+      ]
+    }
+  ]
+}
+</code></pre>
+<ul>
+<li><code>status</code> is <code>weak</code>, <code>none-found</code>, <code>no-prover</code> or <code>error</code>, with <code>errors</code>.</li>
+<li><code>state</code> is <code>weak</code>, <code>none</code>, <code>no-ensure</code>, <code>not-proved</code>, <code>not-run</code>,
+  <code>read-by-contracts</code> or <code>no-time</code>.</li>
+<li><code>now</code> is null when the statement <code>was</code> is left out, or the body is empty.</li>
+<li><code>before</code> has the statements to run before <code>call</code>.</li>
+<li><code>what</code> is <code>result</code>, <code>argument NAME</code>, <code>field NAME</code> or <code>query NAME</code>.</li>
+</ul></section>
+</div>
+<div class="next-cards"><a class="next-card" href="contracts.html"><small>← previous</small><b>Comparing Contracts</b></a><a class="next-card" href="format.html"><small>next →</small><b>Formatting</b></a></div>
+</main>
+</div>
+</div>
+<footer>
+<div class="wrap">
+<span class="mono">nex</span>
+<a href="https://github.com/vijaymathew/nex">GitHub</a>
+<a href="../../tutorial.html">Tutorial</a>
+<a href="../../syntax.html">Syntax</a>
+<span class="r">by <a href="../../../index.html">Vijay Mathew</a></span>
+</div>
+</footer>
+<script src="ref.js"></script>
+</body>
+</html>
