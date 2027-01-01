@@ -5,8 +5,183 @@
   <link href="https://schemer.in/nex/blog/feed.xml" rel="self"/>
   <link href="https://schemer.in/nex/blog/"/>
   <id>https://schemer.in/nex/blog/</id>
-  <updated>2026-12-21T00:00:00Z</updated>
+  <updated>2027-01-01T00:00:00Z</updated>
   <author><name>Vijay Mathew</name></author>
+  <entry>
+    <title>Prove the Core, Test the Rest</title>
+    <link href="https://schemer.in/nex/blog/prove-the-core.html"/>
+    <id>https://schemer.in/nex/blog/prove-the-core.html</id>
+    <published>2027-01-01T00:00:00Z</published>
+    <updated>2027-01-01T00:00:00Z</updated>
+    <summary>How to prove the critical part of a REST API, and what the proof doesn&#x27;t cover.</summary>
+    <category term="contracts"/>
+    <category term="how-to"/>
+    <category term="software-design"/>
+    <content type="html" xml:base="https://schemer.in/nex/blog/">&lt;p&gt;Here is a line of code that works out the fee for a transfer:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;result := amount * rate / 10000
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The calculation looks straightforward and simple. The only problem is that it loses money. &lt;code&gt;amount&lt;/code&gt; is in cents and &lt;code&gt;rate&lt;/code&gt; in hundredths of a percent, so at a rate of 50 (half a percent), sending 2501 cents costs 12. Half a percent of 2501 is 12.505. The division rounded down, and whoever runs the service is about half a cent short, on that transfer and on most others.&lt;/p&gt;
+&lt;p&gt;A test finds this only if somebody thinks of the right numbers. A proof covers all of them. But proving a whole application, with its web server and its database, is more than most teams can take on.&lt;/p&gt;
+&lt;p&gt;The good news is that you don&amp;rsquo;t have to prove the whole service. In most applications only a small part is concerned with critical aspects like monetary calculations or data security, and the rest carries data to and from it. This post shows how to build a small ledger service that way: a REST API and a SQLite database around 79 lines that are proved to keep their contracts. It uses &lt;a href=&quot;https://schemer.in/nex.html&quot;&gt;Nex&lt;/a&gt;, a language with contracts built in, and VS Code. You don&amp;rsquo;t need to have used formal verification before; &lt;a href=&quot;contracts-you-can-prove.html&quot;&gt;Contracts You Can Prove&lt;/a&gt; is a gentler introduction to it.&lt;/p&gt;
+&lt;h2 id=&quot;setting-up&quot;&gt;Setting up&lt;/h2&gt;
+&lt;p&gt;You need Java 17 or later. To install Nex on Linux or macOS, use these commands:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-sh&quot;&gt;curl -fsSL -o bootstrap-install.sh https://raw.githubusercontent.com/vijaymathew/nex/main/bootstrap-install.sh
+bash bootstrap-install.sh jvm --prefix &amp;quot;$HOME/.local&amp;quot;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Make sure &lt;code&gt;~/.local/bin&lt;/code&gt; is on your &lt;code&gt;PATH&lt;/code&gt;. On Windows, see the &lt;a href=&quot;https://github.com/vijaymathew/nex/blob/main/INSTALL.md&quot;&gt;installation guide&lt;/a&gt;. Then get the example and the VS Code extension:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-sh&quot;&gt;git clone --depth 1 --branch v0.8.8 https://github.com/vijaymathew/nex
+curl -fLO https://github.com/vijaymathew/nex/releases/download/v0.8.8/nex-0.8.8.vsix
+code --install-extension nex-0.8.8.vsix
+code nex
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Note that the Z3 SMT solver also gets installed with this, as Nex needs it to find proofs.&lt;/p&gt;
+&lt;h2 id=&quot;the-core&quot;&gt;The core&lt;/h2&gt;
+&lt;p&gt;The complete source of the service we are building is in &lt;a href=&quot;https://github.com/vijaymathew/nex/tree/main/examples/ledger&quot;&gt;&lt;code&gt;examples/ledger&lt;/code&gt;&lt;/a&gt;. We will discuss only the relevant parts here.&lt;/p&gt;
+&lt;p&gt;The kernel of the service that must not be wrong is in &lt;code&gt;ledger_core.nex&lt;/code&gt;. This is the fee calculation:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;function fee_for(amount, rate: Integer): Integer
+require
+  amount_in_range: 0 &amp;lt;= amount and amount &amp;lt;= Balances.LARGEST
+  rate_in_range: 0 &amp;lt;= rate and rate &amp;lt;= 10000
+do
+  result := (amount * rate + 9999) / 10000
+ensure
+  covers_rate: result * 10000 &amp;gt;= amount * rate
+  under_a_cent_over: result * 10000 &amp;lt; amount * rate + 10000
+  at_most_amount: result &amp;lt;= amount
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;require&lt;/code&gt; is what the caller must see to. &lt;code&gt;ensure&lt;/code&gt; is what the function promises in return: the fee covers the rate, by less than a cent too much, and is never more than the amount sent. Together they are the function&amp;rsquo;s &lt;em&gt;contract&lt;/em&gt;. It says what a correct fee is, and nothing about how to work it out.&lt;/p&gt;
+&lt;p&gt;The other half is a class, &lt;code&gt;Balances&lt;/code&gt;, with the three balances a transfer touches: the payer&amp;rsquo;s, the receiver&amp;rsquo;s, and that of the house, which keeps the fees. Its &lt;code&gt;settle&lt;/code&gt; does the transfer:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;settle(amount, fee: Integer): Balances
+require
+  allowed: this.can_settle(amount, fee)
+do
+  result := create Balances.make(source - amount - fee, target + amount, house + fee)
+ensure
+  nothing_lost: result.source + result.target + result.house = source + target + house
+  paid: result.source = source - amount - fee
+  received: result.target = target + amount
+end
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;nothing_lost&lt;/code&gt; is the rule everybody cares about: no cent disappears, and none is made. The class also has an &lt;em&gt;invariant&lt;/em&gt;, which holds for every &lt;code&gt;Balances&lt;/code&gt; there is:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;invariant
+  source_ok: 0 &amp;lt;= source and source &amp;lt;= LARGEST
+  target_ok: 0 &amp;lt;= target and target &amp;lt;= LARGEST
+  house_ok: 0 &amp;lt;= house and house &amp;lt;= LARGEST
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;So nobody is ever overdrawn. The upper limit is there so that no sum can overflow.&lt;/p&gt;
+&lt;h2 id=&quot;proving-it&quot;&gt;Proving it&lt;/h2&gt;
+&lt;p&gt;Open &lt;code&gt;examples/ledger/ledger_core.nex&lt;/code&gt;, press Ctrl+Shift+P and run &lt;strong&gt;Nex: Verify File&lt;/strong&gt;. A few seconds later there is a line above each routine: &lt;code&gt;✓ 11 proved&lt;/code&gt; above &lt;code&gt;settle&lt;/code&gt;, and &lt;code&gt;✓ 6 proved&lt;/code&gt; above &lt;code&gt;fee_for&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;VS Code after verifying ledger_core.nex: 6 proved above fee_for, and no problems&quot; src=&quot;images/prove_the_core/screenshot_01.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;That isn&amp;rsquo;t a test run. Each of those is shown to hold for every amount, rate and balance the contracts allow.&lt;/p&gt;
+&lt;p&gt;Now put the bug from the top of this post into &lt;code&gt;fee_for&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;result := amount * rate / 10000
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Save and verify again. The line above &lt;code&gt;fee_for&lt;/code&gt; becomes &lt;code&gt;✗ 1 fails, 4 proved&lt;/code&gt;, and the Problems panel says:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;Fails: covers_rate: result * 10000 &amp;gt;= amount * rate
+fee_for(1000, 999) breaks it
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;img alt=&quot;VS Code with the rounding bug in fee_for: 1 fails, 4 proved, and the Problems panel shows that fee_for(1000, 999) breaks covers_rate&quot; src=&quot;images/prove_the_core/screenshot_02.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Nobody had to think of 1000 and 999. Z3 found them, and Nex then called the function with them to make sure that it really breaks its promise. At 9.99 percent, the fee for 1000 cents should be 99.9, and the function says 99.&lt;/p&gt;
+&lt;h2 id=&quot;the-tempting-fix&quot;&gt;The tempting fix&lt;/h2&gt;
+&lt;p&gt;There are two ways to make that message go away. One is to fix the rounding. The other is to change the promise, so that the wrong answer counts as right:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;covers_rate: result * 10000 &amp;gt; amount * rate - 10000
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Keep the bug, make this change, and verify. Everything is proved again. A person in a hurry might do this, and so might a coding assistant told to make the errors go away. The proof can&amp;rsquo;t object: it compares the code with the contract, and now they agree.&lt;/p&gt;
+&lt;p&gt;So the contract is what needs a reviewer. Run &lt;strong&gt;Nex: Show Contract Changes&lt;/strong&gt;, which compares the file with your last commit, and this appears at the clause:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;LOCKED promises less: callers may rely on what is gone
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;img alt=&quot;VS Code marking the weakened covers_rate clause as LOCKED, with the old and new clause in the Problems panel&quot; src=&quot;images/prove_the_core/screenshot_03.png&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;LOCKED&lt;/code&gt; means that the change touches what callers rely on, so a person should decide. Changes inside a body aren&amp;rsquo;t marked, since the proof looks after those. The same report is there on the command line, where it can run before a merge:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;$ cd nex/examples/ledger
+$ git show HEAD:./ledger_core.nex &amp;gt; /tmp/ledger_core.nex
+$ nex contracts /tmp/ledger_core.nex ledger_core.nex
+ledger_core.nex: 1 change to decide
+
+  LOCKED    fee_for, line 76
+            - ensure covers_rate: result * 10000 &amp;gt;= amount * rate
+            + ensure covers_rate: result * 10000 &amp;gt; amount * rate - 10000
+            promises less: callers may rely on what is gone
+
+  free: the body of fee_for
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;It exits with 1 when there is something to decide. Undo both changes before you go on.&lt;/p&gt;
+&lt;p&gt;This is also a good way to work with an AI assistant. It writes the code, the proof checks it, and you review what changed in the contracts, which is far less to read than all the code. A later post will show that as a loop, where a model repairs the code until it is proved and has to ask before it touches a promise.&lt;/p&gt;
+&lt;h2 id=&quot;is-the-contract-any-good&quot;&gt;Is the contract any good?&lt;/h2&gt;
+&lt;p&gt;A proof is only worth as much as the contract. &lt;code&gt;settle&lt;/code&gt; may only be called when &lt;code&gt;can_settle&lt;/code&gt; says so. Suppose &lt;code&gt;can_settle&lt;/code&gt; made just this promise:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;ensure
+  affordable: result implies amount + fee &amp;lt;= source
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;It sounds right: if the answer is yes, the payer has the money. And everything is proved. But &lt;code&gt;nex weak&lt;/code&gt; looks for other bodies that would keep the same promise, and it finds one (shortened here):&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;$ nex weak ledger_core.nex
+ledger_core.nex: 4 contracts tested, 1 met by a body that does something else
+
+  Balances.can_settle, line 34
+    its body can be left empty
+      after let o1 := create Balances.make(1, 0, 0), o1.can_settle(1, 0)
+      returns false, and yours returns true
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;With an empty body, &lt;code&gt;can_settle&lt;/code&gt; always answers no. That is a bank that refuses every transfer, and it would have been proved correct. This is easy to miss: an earlier version of this very example had the same hole. The contract in the repository says exactly when the answer is yes, and &lt;code&gt;nex weak&lt;/code&gt; finds nothing more to say about it. That doesn&amp;rsquo;t prove the contract is right, but it is a good question to ask before you trust one.&lt;/p&gt;
+&lt;h2 id=&quot;the-rest-of-the-application&quot;&gt;The rest of the application&lt;/h2&gt;
+&lt;p&gt;Around the core are about 500 lines of ordinary code: SQL, JSON, HTTP routes, and a class that puts them together. None of it is proved. Old-school testing should suffice here. This is where it meets the core:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;let before: Balances := create Balances.make(source_cents, target_cents, house_cents)
+let fee: Integer := fee_for(amount, rate)
+if before.can_settle(amount, fee) then
+  let after: Balances := before.settle(amount, fee)
+  store.set_balance(source, after.source)
+  store.set_balance(target, after.target)
+  store.set_balance(&amp;quot;house&amp;quot;, after.house)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;This part has tests, in &lt;code&gt;checks.nex&lt;/code&gt;. They need the SQLite driver. In &lt;code&gt;nex/examples/ledger&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-sh&quot;&gt;curl -o sqlite-jdbc.jar https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0.jar
+nex checks.nex --classpath sqlite-jdbc.jar
+nex server.nex --classpath sqlite-jdbc.jar
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;With the server running, move some money from another terminal:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;$ curl localhost:8080/accounts -d &#x27;{&amp;quot;name&amp;quot;: &amp;quot;ann&amp;quot;, &amp;quot;balance&amp;quot;: 10000}&#x27;
+{&amp;quot;name&amp;quot;:&amp;quot;ann&amp;quot;,&amp;quot;balance&amp;quot;:10000}
+$ curl localhost:8080/accounts -d &#x27;{&amp;quot;name&amp;quot;: &amp;quot;bob&amp;quot;, &amp;quot;balance&amp;quot;: 0}&#x27;
+{&amp;quot;name&amp;quot;:&amp;quot;bob&amp;quot;,&amp;quot;balance&amp;quot;:0}
+$ curl localhost:8080/transfers -d &#x27;{&amp;quot;from&amp;quot;: &amp;quot;ann&amp;quot;, &amp;quot;to&amp;quot;: &amp;quot;bob&amp;quot;, &amp;quot;amount&amp;quot;: 2501}&#x27;
+{&amp;quot;amount&amp;quot;:2501,&amp;quot;fee&amp;quot;:13,&amp;quot;balance&amp;quot;:7486}
+$ curl localhost:8080/transfers -d &#x27;{&amp;quot;from&amp;quot;: &amp;quot;ann&amp;quot;, &amp;quot;to&amp;quot;: &amp;quot;bob&amp;quot;, &amp;quot;amount&amp;quot;: 7487}&#x27;
+{&amp;quot;error&amp;quot;:&amp;quot;ann cannot pay 7487 and a fee of 38&amp;quot;}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2 id=&quot;what-the-proof-doesnt-cover&quot;&gt;What the proof doesn&amp;rsquo;t cover&lt;/h2&gt;
+&lt;p&gt;The proof says: given these three balances, the new ones are right. It says nothing about where they came from or what happens to them next. Three things can still go wrong.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Two transfers at once.&lt;/strong&gt; Ann has 10000. She pays Bob and Carl 2501 each, at the same moment, and both transfers read her balance before either saves:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-nex&quot;&gt;intern Ledger_Core
+
+let fee: Integer := fee_for(2501, 50)
+
+-- Both transfers read the balances before either has saved.
+let first: Balances := create Balances.make(10000, 0, 0)
+let second: Balances := create Balances.make(10000, 0, 0)
+
+let to_bob: Balances := first.settle(2501, fee)
+let to_carl: Balances := second.settle(2501, fee)
+
+-- Both save. The second overwrites Ann&#x27;s balance, and the house&#x27;s.
+print(to_carl.source + to_bob.target + to_carl.target + to_carl.house)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;This prints 12501. The core is proved, both calls are correct, and there is more money than before. What prevents it is a database transaction around the reading and the saving, and &lt;code&gt;checks.nex&lt;/code&gt; tests that: 400 transfers over HTTP from 8 customers at once, and then a count of the cents.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;A transfer from Ann to Ann.&lt;/strong&gt; The core gets two balances and can&amp;rsquo;t know that they belong to one account. Without a check for it, Ann starts with 10000, sends herself 2500, and the ledger then holds 12513. The code around the core refuses such a transfer.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;A bad balance in the database.&lt;/strong&gt; Someone edits a row by hand, and Ann&amp;rsquo;s balance is now over the limit. The proof assumed that would never happen. But Nex also checks contracts while the program runs, so the next transfer stops before any money moves:&lt;/p&gt;
+&lt;pre&gt;&lt;code class=&quot;language-text&quot;&gt;Error: Precondition violation: source_in_range
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The same line that the proof relies on guards the door to the code that isn&amp;rsquo;t proved. You write it once, and it does both jobs.&lt;/p&gt;
+&lt;h2 id=&quot;doing-this-in-your-own-application&quot;&gt;Doing this in your own application&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;Find the rules that must not be wrong.&lt;/strong&gt; Look for the code whose bugs would cost money or data. It is often arithmetic, limits or permissions, and it is often short.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Move them out of reach of everything else.&lt;/strong&gt; No files, no clock, no database: values in, values out. This helps even if you never prove a line.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Write down what correct means,&lt;/strong&gt; as contracts, and prove them.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Ask if the contracts say enough,&lt;/strong&gt; and review every change to them.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Test the rest,&lt;/strong&gt; above all where it hands values to the core.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;But keep in mind that, like any powerful tool, &lt;code&gt;nex verify&lt;/code&gt; has its limits. It is at its best with whole numbers, simple classes and arrays of plain values. It can&amp;rsquo;t follow everything, and when it can&amp;rsquo;t prove something it says so and doesn&amp;rsquo;t guess. A core like this one suits it well. A whole application wouldn&amp;rsquo;t.&lt;/p&gt;
+&lt;p&gt;That is fine, because the aim was never to prove everything. It was to know that when something goes wrong, you can look first at the code around the core, and at what the contracts say.&lt;/p&gt;
+&lt;p&gt;The whole example is in &lt;a href=&quot;https://github.com/vijaymathew/nex/tree/main/examples/ledger&quot;&gt;&lt;code&gt;examples/ledger&lt;/code&gt;&lt;/a&gt;, and the commands are described in the command reference: &lt;a href=&quot;../docs/cmd/verify.html&quot;&gt;&lt;code&gt;nex verify&lt;/code&gt;&lt;/a&gt;, &lt;a href=&quot;../docs/cmd/weak.html&quot;&gt;&lt;code&gt;nex weak&lt;/code&gt;&lt;/a&gt;, &lt;a href=&quot;../docs/cmd/contracts.html&quot;&gt;&lt;code&gt;nex contracts&lt;/code&gt;&lt;/a&gt; and &lt;a href=&quot;../docs/cmd/other.html#proofs-in-the-editor&quot;&gt;the editor support&lt;/a&gt;.&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>Contracts You Can Prove</title>
     <link href="https://schemer.in/nex/blog/contracts-you-can-prove.html"/>
